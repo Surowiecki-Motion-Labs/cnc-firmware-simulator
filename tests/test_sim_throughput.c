@@ -203,6 +203,53 @@ static void usbd_tx_busy_model(void)
     sim_usbd_set_tx_busy_us(0);
 }
 
+static int count_occurrences(const char *haystack, const char *needle)
+{
+    int count = 0;
+    const char *p = haystack;
+
+    while (p != 0 && (p = strstr(p, needle)) != 0)
+    {
+        count++;
+        p += strlen(needle);
+    }
+
+    return count;
+}
+
+/*
+ * Issue #32: responses must be queued in the non-blocking TX ring while the
+ * CDC IN endpoint is busy and delivered in order once it frees up.
+ */
+static void burst_responses_survive_usb_tx_busy(void)
+{
+    static const char burst[] = "VER;\r\nVER;\r\nVER;\r\nVER;\r\n";
+
+    sim_reset();
+    sim_usbd_set_tx_busy_us(1000); /* each IN transfer occupies the endpoint 1 ms */
+
+    sim_usb_tx_clear();
+    sim_usb_receive((const uint8_t *)burst, (uint32_t)(sizeof(burst) - 1U));
+
+    /* give the main loop a chance to parse only: first packet in flight */
+    sim_advance_us(100);
+    CHECK_EQ(count_occurrences(sim_usb_tx_data(), "VER:"), 1);
+    CHECK_EQ(sim_usbd_tx_busy(), 1);
+
+    /* remaining three responses are queued and drained as the endpoint frees */
+    sim_advance_us(5000);
+    CHECK_EQ(count_occurrences(sim_usb_tx_data(), "VER:"), 4);
+    CHECK_EQ(sim_usbd_tx_busy(), 0);
+
+    /* nothing was blocked or lost: the firmware still answers new commands */
+    sim_usb_tx_clear();
+    sim_usb_send_line("VER;");
+    sim_advance_us(1500);
+    CHECK_EQ(count_occurrences(sim_usb_tx_data(), "VER:"), 1);
+
+    sim_usbd_set_tx_busy_us(0);
+}
+
 int main(void)
 {
     RUN_TEST(tiny_segments_are_overhead_bound);
@@ -211,6 +258,7 @@ int main(void)
     RUN_TEST(long_fast_segments_baseline);
     RUN_TEST(very_fast_segments_meet_target);
     RUN_TEST(usbd_tx_busy_model);
+    RUN_TEST(burst_responses_survive_usb_tx_busy);
 
     return test_summary("sim_throughput");
 }
