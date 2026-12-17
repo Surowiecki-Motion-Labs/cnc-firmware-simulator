@@ -102,7 +102,7 @@ add_executable(cnc-sim cli/main.c)
 target_link_libraries(cnc-sim PRIVATE cnc_sim)
 
 # --- Integration tests -----------------------------------------------------------
-foreach(test_name test_sim_protocol test_sim_motion test_sim_control)
+foreach(test_name test_sim_protocol test_sim_motion test_sim_control test_sim_throughput)
     add_executable(${test_name} "tests/${test_name}.c")
     target_link_libraries(${test_name} PRIVATE cnc_sim)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
