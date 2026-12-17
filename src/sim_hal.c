@@ -1,0 +1,194 @@
+#include "sim_hal.h"
+
+#include <string.h>
+
+GPIO_TypeDef sim_gpioa = { 0 };
+GPIO_TypeDef sim_gpioe = { 1 };
+
+TIM_TypeDef sim_tim1_instance = { 1 };
+TIM_TypeDef sim_tim2_instance = { 2 };
+
+TIM_HandleTypeDef htim1 = { &sim_tim1_instance };
+TIM_HandleTypeDef htim2 = { &sim_tim2_instance };
+
+sim_hal_state_t sim_hal;
+
+void sim_hal_reset(void)
+{
+    memset(&sim_hal, 0, sizeof(sim_hal));
+
+    htim1.Instance = &sim_tim1_instance;
+    htim2.Instance = &sim_tim2_instance;
+
+    for (int i = 0; i < SIM_GPIO_PIN_COUNT; i++)
+    {
+        sim_hal.gpioe_trace[i].min_pulse_width_us = UINT64_MAX;
+        sim_hal.gpioa_trace[i].min_pulse_width_us = UINT64_MAX;
+    }
+}
+
+static int sim_tim_index(TIM_HandleTypeDef *htim)
+{
+    if (htim != 0 && htim->Instance == &sim_tim1_instance)
+    {
+        return 0;
+    }
+
+    return 1;
+}
+
+static void sim_trace_pin(sim_pin_trace_t *trace, int new_level, uint64_t now_us)
+{
+    if (new_level == trace->level)
+    {
+        return;
+    }
+
+    trace->transitions++;
+
+    if (new_level != 0)
+    {
+        trace->rising_edges++;
+        if (trace->rising_edges == 1U)
+        {
+            trace->first_rise_us = now_us;
+        }
+        trace->last_rise_us = now_us;
+    }
+    else
+    {
+        const uint64_t width = now_us - trace->last_rise_us;
+
+        trace->falling_edges++;
+        trace->last_pulse_width_us = width;
+        if (width < trace->min_pulse_width_us)
+        {
+            trace->min_pulse_width_us = width;
+        }
+        if (width > trace->max_pulse_width_us)
+        {
+            trace->max_pulse_width_us = width;
+        }
+        trace->pulse_width_samples++;
+    }
+
+    trace->level = new_level;
+}
+
+void HAL_GPIO_Init(GPIO_TypeDef *GPIOx, GPIO_InitTypeDef *GPIO_Init)
+{
+    (void)GPIOx;
+    (void)GPIO_Init;
+}
+
+void HAL_GPIO_WritePin(GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin, GPIO_PinState PinState)
+{
+    uint32_t *port_out = 0;
+    sim_pin_trace_t *traces = 0;
+
+    if (GPIOx == GPIOE)
+    {
+        port_out = &sim_hal.gpioe_out;
+        traces = sim_hal.gpioe_trace;
+    }
+    else if (GPIOx == GPIOA)
+    {
+        port_out = &sim_hal.gpioa_out;
+        traces = sim_hal.gpioa_trace;
+    }
+    else
+    {
+        return;
+    }
+
+    for (int bit = 0; bit < SIM_GPIO_PIN_COUNT; bit++)
+    {
+        const uint16_t mask = (uint16_t)(1U << bit);
+
+        if ((GPIO_Pin & mask) == 0U)
+        {
+            continue;
+        }
+
+        const int level = (PinState == GPIO_PIN_SET) ? 1 : 0;
+
+        if (level != 0)
+        {
+            *port_out |= mask;
+        }
+        else
+        {
+            *port_out &= (uint32_t)~mask;
+        }
+
+        sim_trace_pin(&traces[bit], level, sim_hal.now_us);
+    }
+}
+
+void HAL_Delay(uint32_t Delay)
+{
+    sim_hal.delay_calls++;
+    sim_hal.delay_total_us += (uint64_t)Delay * 1000ULL;
+}
+
+uint32_t HAL_GetTick(void)
+{
+    return (uint32_t)(sim_hal.now_us / 1000ULL);
+}
+
+void HAL_IncTick(void)
+{
+    sim_hal.now_us += 1000ULL;
+}
+
+HAL_StatusTypeDef HAL_TIM_Base_Start_IT(TIM_HandleTypeDef *htim)
+{
+    const int idx = sim_tim_index(htim);
+
+    sim_hal.tim_running[idx] = 1;
+    sim_hal.tim_start_calls[idx]++;
+    sim_hal.tim_next_event_us[idx] = sim_hal.now_us + (uint64_t)sim_hal.tim_arr[idx] + 1ULL;
+
+    return HAL_OK;
+}
+
+HAL_StatusTypeDef HAL_TIM_Base_Stop_IT(TIM_HandleTypeDef *htim)
+{
+    const int idx = sim_tim_index(htim);
+
+    sim_hal.tim_running[idx] = 0;
+    sim_hal.tim_stop_calls[idx]++;
+
+    return HAL_OK;
+}
+
+void HAL_TIM_IRQHandler(TIM_HandleTypeDef *htim)
+{
+    const int idx = sim_tim_index(htim);
+
+    sim_hal.irq_calls[idx]++;
+}
+
+void sim_hal_set_autoreload(TIM_HandleTypeDef *htim, uint32_t value)
+{
+    sim_hal.tim_arr[sim_tim_index(htim)] = value;
+}
+
+void sim_hal_set_counter(TIM_HandleTypeDef *htim, uint32_t value)
+{
+    const int idx = sim_tim_index(htim);
+
+    sim_hal.tim_cnt[idx] = value;
+
+    if (sim_hal.tim_running[idx] && value == 0U)
+    {
+        /* counter reset restarts the period with the current ARR (preload model) */
+        sim_hal.tim_next_event_us[idx] = sim_hal.now_us + (uint64_t)sim_hal.tim_arr[idx] + 1ULL;
+    }
+}
+
+void sim_hal_clear_flag(TIM_HandleTypeDef *htim, uint32_t flag)
+{
+    (void)htim;
+    (void)flag;
+}
