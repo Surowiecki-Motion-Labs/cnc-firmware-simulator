@@ -119,7 +119,8 @@ static void tiny_segments_are_overhead_bound(void)
 
     CHECK_EQ(r.final_steps, expected_steps(10, 31));
     CHECK_EQ(r.edges, (uint64_t)expected_steps(10, 31));
-    CHECK(r.lines_per_sec >= 100.0);
+    /* ~1 ms motion per line: pipelining removed the per-line overhead */
+    CHECK(r.lines_per_sec >= 500.0);
     CHECK_EQ(r.min_pulse_width_us, 10);
     CHECK_EQ(r.max_pulse_width_us, 10);
 }
@@ -131,7 +132,7 @@ static void medium_segments_meet_baseline(void)
 
     CHECK_EQ(r.final_steps, expected_steps(100, 31));
     CHECK_EQ(r.edges, (uint64_t)expected_steps(100, 31));
-    CHECK(r.lines_per_sec >= 50.0);
+    CHECK(r.lines_per_sec >= 95.0);
     CHECK_EQ(r.min_pulse_width_us, 10);
     CHECK_EQ(r.max_pulse_width_us, 10);
 }
@@ -143,7 +144,7 @@ static void fast_segments_meet_baseline(void)
 
     CHECK_EQ(r.final_steps, expected_steps(500, 31));
     CHECK_EQ(r.edges, (uint64_t)expected_steps(500, 31));
-    CHECK(r.lines_per_sec >= 100.0);
+    CHECK(r.lines_per_sec >= 150.0);
     /* at F6000 the 10 us pulse is bounded by the 8 us step period */
     CHECK(r.min_pulse_width_us >= 8);
     CHECK(r.max_pulse_width_us <= 10);
@@ -151,13 +152,26 @@ static void fast_segments_meet_baseline(void)
 
 static void long_fast_segments_baseline(void)
 {
-    /* 1.00 mm @ F6000: 10.24 ms motion + ~1.4 ms overhead per line */
+    /* 1.00 mm @ F6000: 10.24 ms motion; pipelined target >= 100 lines/s */
     throughput_result_t r = measure_case(1000, 6000, 31);
 
     CHECK_EQ(r.final_steps, expected_steps(1000, 31));
     CHECK_EQ(r.edges, (uint64_t)expected_steps(1000, 31));
-    CHECK(r.lines_per_sec >= 60.0);
+    CHECK(r.lines_per_sec >= 100.0);
     CHECK(r.min_pulse_width_us >= 8);
+    CHECK(r.max_pulse_width_us <= 10);
+}
+
+static void very_fast_segments_meet_target(void)
+{
+    /* 1.00 mm @ F12000 (200 mm/s): period 4 us -> 5.12 ms motion per line */
+    throughput_result_t r = measure_case(1000, 12000, 31);
+
+    CHECK_EQ(r.final_steps, expected_steps(1000, 31));
+    CHECK_EQ(r.edges, (uint64_t)expected_steps(1000, 31));
+    CHECK(r.lines_per_sec >= 150.0);
+    /* pulse width is bounded by the 4 us step period at this feed */
+    CHECK(r.min_pulse_width_us >= 4);
     CHECK(r.max_pulse_width_us <= 10);
 }
 
@@ -195,6 +209,7 @@ int main(void)
     RUN_TEST(medium_segments_meet_baseline);
     RUN_TEST(fast_segments_meet_baseline);
     RUN_TEST(long_fast_segments_baseline);
+    RUN_TEST(very_fast_segments_meet_target);
     RUN_TEST(usbd_tx_busy_model);
 
     return test_summary("sim_throughput");
