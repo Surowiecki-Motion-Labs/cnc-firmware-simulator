@@ -118,9 +118,10 @@ static void rapid_move_interpolates_xy(void)
     CHECK_EQ(sim_step_min_pulse_width_us(0), 10);
     CHECK_EQ(sim_step_min_pulse_width_us(1), 10);
 
-    /* 1279 periods between the first and the last X pulse: 1279 * 23 us */
+    /* straight-line lookahead: one trapezoidal ramp (accel 200000 mm/s^2 adds
+       ~0.17 ms) plus quantized 23 us step periods 1279 * 23 us = 29.4 ms */
     const uint64_t duration = sim_hal.gpioe_trace[8].last_rise_us - first_rise;
-    CHECK(duration >= 29000ULL && duration <= 30000ULL);
+    CHECK(duration >= 29000ULL && duration <= 31500ULL);
     CHECK_EQ(sim_dir_level(0), 1);
     CHECK_EQ(sim_dir_level(1), 1);
 }

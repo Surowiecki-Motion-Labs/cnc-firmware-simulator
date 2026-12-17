@@ -75,6 +75,7 @@ add_library(fw_cm4 STATIC
     "${FW}/CM4/app/Src/app.c"
     "${FW}/CM4/motion/Src/stepgen.c"
     "${FW}/CM4/motion/Src/motion_exec.c"
+    "${FW}/CM4/motion/Src/motion_planner.c"
     "${FW}/CM4/axis/Src/axis.c"
     "${FW}/CM4/homing/Src/homing.c"
     "${FW}/CM4/safety/Src/safety.c"
@@ -103,7 +104,7 @@ add_executable(cnc-sim cli/main.c)
 target_link_libraries(cnc-sim PRIVATE cnc_sim)
 
 # --- Integration tests -----------------------------------------------------------
-foreach(test_name test_sim_protocol test_sim_motion test_sim_control test_sim_throughput)
+foreach(test_name test_sim_protocol test_sim_motion test_sim_control test_sim_throughput test_sim_planner)
     add_executable(${test_name} "tests/${test_name}.c")
     target_link_libraries(${test_name} PRIVATE cnc_sim)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")

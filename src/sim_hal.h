@@ -20,6 +20,13 @@ typedef struct
     uint64_t min_pulse_width_us;
     uint64_t max_pulse_width_us;
     uint32_t pulse_width_samples;
+
+    /* STEP step-to-step intervals (rising edge to next rising edge) */
+    uint64_t first_period_us;
+    uint64_t last_period_us;
+    uint64_t min_period_us;
+    uint64_t max_period_us;
+    uint32_t period_samples;
 } sim_pin_trace_t;
 
 typedef struct
