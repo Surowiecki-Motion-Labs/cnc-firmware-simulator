@@ -63,6 +63,7 @@ add_library(fw_cm7 STATIC
     "${FW}/CM7/ipc/Src/ipc_cm7.c"
     "${FW}/CM7/logger/Src/logger.c"
     "${FW}/CM7/USB_DEVICE/App/usb_rx.c"
+    "${FW}/CM7/USB_DEVICE/App/usb_tx.c"
     "${FW}/CM7/USB_DEVICE/App/usbd_cdc_if.c"
 )
 target_include_directories(fw_cm7 PUBLIC ${SIM_COMMON_INCS} "${FW}/CM7/app/Inc")
