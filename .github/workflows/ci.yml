@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop, 'feature/**', 'fix/**', 'release/**', 'hotfix/**']
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Build & integration tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout simulator
+        uses: actions/checkout@v4
+
+      - name: Checkout firmware (1.1.x with final-pulse fix, #26)
+        uses: actions/checkout@v4
+        with:
+          repository: Surowiecki-Motion-Labs/stm32h755-cnc-firmware
+          ref: develop
+          path: firmware
+
+      - name: Configure
+        run: cmake -S . -B build -DFIRMWARE_DIR=${{ github.workspace }}/firmware -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: CLI smoke test
+        run: |
+          printf 'VER;\nADD:G1 X1000 F600;\nRUN;\n@advance 520\nSTATUS;\nRTSTATUS;\n@advance 100\nRTSTATUS;\n@status\n' | ./build/cnc-sim
+
+  ci-status:
+    name: CI
+    runs-on: ubuntu-24.04
+    needs: [build-test]
+    steps:
+      - name: All checks passed
+        run: echo "Simulator build and tests passed."

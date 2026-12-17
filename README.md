@@ -1,1 +1,93 @@
 ﻿# CNC Firmware Simulator
+
+Host-side **dual-core simulator** and integration test harness for the
+[stm32h755-cnc-firmware](https://github.com/Surowiecki-Motion-Labs/stm32h755-cnc-firmware)
+firmware (SML CNC Control System).
+
+It compiles the **real firmware sources** (CM7 + CM4 logic) on the PC, runs both cores
+against the shared IPC mailbox with a virtual clock and exposes the same USB CDC text
+protocol as the real controller. No STM32 board is required.
+
+The simulator was created to test firmware changes without hardware; it found the
+truncated final STEP pulse bug (firmware issue
+[#26](https://github.com/Surowiecki-Motion-Labs/stm32h755-cnc-firmware/issues/26), fixed in v1.1.1).
+
+## What is real and what is simulated
+
+| Layer | In the simulator |
+| --- | --- |
+| CM7 logic | **real** `app.c`, G-code parser, command builder, program manager, IPC CM7, logger, `usb_rx`, `usbd_cdc_if.c` |
+| CM4 logic | **real** `app.c`, stepgen, motion_exec, axis, homing, safety, spindle, rt_status, IPC CM4 |
+| IPC mailbox | real mailbox code (`IPC_MAILBOX_HOST_TEST` host storage instead of D2 SRAM) |
+| USB CDC | real `CDC_Receive_FS` / `usb_cdc_poll` / `CDC_Transmit_FS`; the USBD layer is stubbed (RX packets are injected, TX data is captured) |
+| Clock / HAL | virtual: `HAL_GetTick()` from a microsecond clock, TIM1/TIM2 generate `HAL_TIM_PeriodElapsedCallback` from ARR (1 MHz tick), GPIO writes are traced (edge counts, pulse widths) |
+
+Both cores run their main loops every 100 µs of virtual time (CM4 first, then CM7);
+TIM1/TIM2 interrupts are dispatched as events in the same virtual timeline.
+
+### Not simulated (still needs real hardware)
+
+- real NVIC/HAL/clock tree and silicon timing, USB enumeration/endpoints,
+- electrical signals, stepper driver behaviour (CL57Y), noise,
+- flash/dual-bank boot, HSEM boot sync, real D2 SRAM sharing.
+
+## Requirements
+
+- CMake >= 3.16, C11 compiler (GCC/Clang/MSVC).
+- Checkout of [stm32h755-cnc-firmware](https://github.com/Surowiecki-Motion-Labs/stm32h755-cnc-firmware)
+  **1.1.x** (includes fix #26 from PR #27). The build looks for the firmware in this order:
+  1. `-DFIRMWARE_DIR=<path>`,
+  2. sibling directory `../stm32h755-cnc-firmware`,
+  3. `FetchContent` from GitHub (`develop`).
+
+## Build & test
+
+```bash
+cmake -S . -B build -DFIRMWARE_DIR=../stm32h755-cnc-firmware -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
+
+Test suites (CTest):
+
+| Suite | Covers |
+| --- | --- |
+| `test_sim_protocol` | `VER;`, `STATUS;`, `RTSTATUS;` (incl. `VER=`), `ADD/GC/RUN/CLEAR/STOP`, error responses, multiple lines in one USB packet, fragmented lines, `ERR:OVF` |
+| `test_sim_motion` | `G1` timing & 12800 steps / 10 mm at F600, 10 µs STEP pulse width (also the final pulse), `G0` XY interpolation (Bresenham), `G91` negative move, `FOVR` 50 %/150 % duration scaling, enable idle timeout |
+| `test_sim_control` | `GC:G28;` homed flags, `ADD:G28; RUN;` program completion, spindle `M3/M4/M5` + `SOVR`, `PAUSE`/`RESUME`/`STOP` during motion |
+
+## CLI (`cnc-sim`)
+
+Scriptable console front-end for experiments without a board. It reads commands from
+stdin (or `--script FILE`):
+
+- `<protocol command>` (e.g. `VER;`, `ADD:G1 X10000 F600;`, `RUN;`, `RTSTATUS;`) is sent
+  as a USB CDC line and the firmware response is printed,
+- `@advance <ms>` advances virtual time (motion, timers, polling),
+- `@status` prints simulated hardware state (positions, step pulse counts, ENA, pulse width),
+- `@reset` resets the simulated machine.
+
+Example:
+
+```text
+> ADD:G1 X10000 F600;
+OK:ADD [G1 X10000 F600;]
+> RUN;
+OK:RUN
+> @advance 600
+[sim] advanced 600 ms (t=602000 us)
+> RTSTATUS;
+RTSTATUS:X=...;XU=1255;...;BUSY=1;...;VER=1.1.0
+> @advance 1000
+[sim] advanced 1000 ms (t=1602000 us)
+> RTSTATUS;
+RTSTATUS:X=12800;...;XU=10000;...;BUSY=0;...;VER=1.1.0
+```
+
+Note: after reset the drivers are disabled, so the first movement starts after the
+500 ms enable settle + 2 ms DIR setup (staged, non-blocking in firmware 1.1.x).
+
+## Version
+
+- Simulator: 0.1.0
+- Target firmware: 1.1.x (v1.1.1+ recommended — includes fix #26)
