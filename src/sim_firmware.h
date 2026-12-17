@@ -51,4 +51,9 @@ uint64_t sim_now_us(void);
 void sim_usb_tx_capture(const char *data, size_t len);
 void sim_usbd_stub_init(void);
 
+/* USB CDC IN transfer time model (0 us = instant; e.g. 500 us models USBD_BUSY). */
+void sim_usbd_set_tx_busy_us(uint32_t busy_us);
+int sim_usbd_tx_busy(void);
+void sim_usbd_poll(uint64_t now_us);
+
 #endif /* SIM_FIRMWARE_H */

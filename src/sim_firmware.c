@@ -170,6 +170,7 @@ void sim_advance_us(uint64_t duration_us)
         if (sim_hal.tim_running[1] && sim_hal.tim_next_event_us[1] < next) { next = sim_hal.tim_next_event_us[1]; }
 
         sim_hal.now_us = next;
+        sim_usbd_poll(sim_hal.now_us);
 
         if (sim_hal.tim_running[0] && sim_hal.tim_next_event_us[0] <= sim_hal.now_us)
         {
