@@ -477,6 +477,125 @@ static void homing_resets_program_position_for_incremental_moves(void)
     CHECK_EQ(st.position_um[AXIS_Y], 0);
 }
 
+static void homing_then_incremental_arc(void)
+{
+    rt_status_t st;
+    int elapsed = 0;
+
+    sim_reset();
+    for (int axis = 0; axis < 3; axis++)
+    {
+        sim_step_trace_reset(axis);
+    }
+    sim_usb_tx_clear();
+
+    CHECK_STR_EQ(sim_cmd("ADD:G28;"), "OK:ADD [G28;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G91;"), "OK:ADD [G91;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G3 X-500 Y500 I-500 J0 F6000;"),
+                 "OK:ADD [G3 X-500 Y500 I-500 J0 F6000;]\r\n");
+    CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
+
+    CHECK(sim_run_physical_homing());
+    CHECK_EQ(wait_program_idle(5000, &elapsed), 1);
+
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 0);
+    CHECK_EQ(st.alarm, 0);
+    CHECK_EQ(st.position_steps[AXIS_X], -640);
+    CHECK_EQ(st.position_steps[AXIS_Y], 640);
+    CHECK_EQ(st.position_steps[AXIS_Z], 0);
+    CHECK_EQ(st.position_um[AXIS_X], -500);
+    CHECK_EQ(st.position_um[AXIS_Y], 500);
+    CHECK(sim_step_edges(0) >= 640U);
+    CHECK(sim_step_edges(1) >= 640U);
+    CHECK(sim_step_min_pulse_width_us(0) >= 4);
+    CHECK(sim_step_max_pulse_width_us(0) <= 10);
+    CHECK(sim_step_min_pulse_width_us(1) >= 4);
+    CHECK(sim_step_max_pulse_width_us(1) <= 10);
+}
+
+static void feed_override_minimum_mid_move(void)
+{
+    rt_status_t st;
+    int elapsed = 0;
+
+    sim_reset();
+    CHECK_STR_EQ(sim_cmd("ADD:G1 X10000 F6000;"), "OK:ADD [G1 X10000 F6000;]\r\n");
+    CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
+    sim_advance_us(520000); /* move in progress */
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 1);
+    CHECK_STR_EQ(sim_cmd("FOVR:5;"), "OK:FOVR [5]\r\n");
+    CHECK(strstr(sim_cmd("RTSTATUS;"), "FOVR=5;") != 0);
+
+    CHECK_EQ(wait_program_idle(8000, &elapsed), 1);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 0);
+    CHECK_EQ(st.alarm, 0);
+    CHECK_EQ(st.position_steps[AXIS_X], 12800);
+    CHECK_EQ(st.position_um[AXIS_X], 10000);
+    CHECK_EQ(sim_step_edges(0), 12800U);
+    CHECK(sim_step_min_pulse_width_us(0) >= 4);
+    CHECK(sim_step_max_pulse_width_us(0) <= 10);
+    CHECK(strstr(sim_cmd("RTSTATUS;"), "FOVR=5;") != 0);
+    CHECK_STR_EQ(sim_cmd("FOVR:100;"), "OK:FOVR [100]\r\n");
+}
+
+static void streaming_m3_uses_modal_speed_after_run(void)
+{
+    rt_status_t st;
+    int elapsed = 0;
+
+    sim_reset();
+    CHECK_STR_EQ(sim_cmd("ADD:G90;"), "OK:ADD [G90;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G1 X1000 Y0 F6000;"), "OK:ADD [G1 X1000 Y0 F6000;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:S6000;"), "OK:ADD [S6000;]\r\n");
+    CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
+
+    sim_advance_us(510000);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 1);
+
+    /* M3 without S relies on modal S6000 from the buffered program */
+    CHECK_STR_EQ(sim_cmd("ADD:M3;"), "OK:ADD [M3;]\r\n");
+    CHECK_EQ(wait_program_idle(4000, &elapsed), 1);
+
+    const char *rt = sim_cmd("RTSTATUS;");
+    CHECK(strstr(rt, "SPON=1;SBRPM=6000;SERPM=6000;SOVR=100;SDIR=1;") != 0);
+    CHECK(strstr(rt, "SPWM=300;SENA=1;") != 0);
+
+    CHECK_STR_EQ(sim_cmd("GC:M5;"), "OK:GC [M5;]\r\n");
+    rt = sim_cmd("RTSTATUS;");
+    CHECK(strstr(rt, "SPON=0;") != 0);
+    CHECK(strstr(rt, "SPWM=0;SENA=0;") != 0);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.position_steps[AXIS_X], 1280);
+    CHECK_EQ(st.position_steps[AXIS_Y], 0);
+}
+
+static void failed_arc_add_does_not_pollute_modal_feed(void)
+{
+    rt_status_t st;
+    int elapsed = 0;
+
+    sim_reset();
+    CHECK_STR_EQ(sim_cmd("ADD:G90;"), "OK:ADD [G90;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G2 X1000 Y500 I500 J0 F9999;"),
+                 "ERR:BUILD [G2 X1000 Y500 I500 J0 F9999;]\r\n");
+    /* rejected arc must not leak F9999 into validation state */
+    CHECK_STR_EQ(sim_cmd("ADD:G1 X1000;"), "ERR:NO_FEED [G1 X1000;]\r\n");
+    CHECK(strstr(sim_cmd("STATUS;"), "STATUS:IDLE COUNT=1 INDEX=0 FREE=31") != 0);
+
+    CHECK_STR_EQ(sim_cmd("ADD:G1 X1000 F6000;"), "OK:ADD [G1 X1000 F6000;]\r\n");
+    CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
+    CHECK_EQ(wait_program_idle(4000, &elapsed), 1);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 0);
+    CHECK_EQ(st.alarm, 0);
+    CHECK_EQ(st.position_steps[AXIS_X], 1280);
+    CHECK_EQ(st.position_steps[AXIS_Y], 0);
+}
+
 static void manual_gc_move_then_programmed_arc(void)
 {
     rt_status_t st;
@@ -1007,6 +1126,9 @@ int main(void)
     RUN_TEST(large_radius_quarter_arc_exact);
     RUN_TEST(full_circle_with_only_i_word);
     RUN_TEST(homing_resets_program_position_for_incremental_moves);
+    RUN_TEST(homing_then_incremental_arc);
+    RUN_TEST(streaming_m3_uses_modal_speed_after_run);
+    RUN_TEST(failed_arc_add_does_not_pollute_modal_feed);
     RUN_TEST(manual_gc_move_then_programmed_arc);
     RUN_TEST(stop_succeeds_at_any_arc_phase);
     RUN_TEST(pause_resume_mid_arc_keeps_exact_position);
@@ -1015,6 +1137,7 @@ int main(void)
     RUN_TEST(stop_and_restart_mid_arc_recovers);
     RUN_TEST(alarm_mid_arc_latches_and_stop_recovers);
     RUN_TEST(feed_override_during_full_circle);
+    RUN_TEST(feed_override_minimum_mid_move);
     RUN_TEST(streaming_refill_long_linear_program);
     RUN_TEST(random_absolute_linear_program_exact);
     RUN_TEST(spindle_program_sequencing);
