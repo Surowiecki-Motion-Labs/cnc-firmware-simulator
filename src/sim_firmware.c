@@ -301,6 +301,24 @@ uint64_t sim_step_max_period_us(int axis)
     return (pin < 0) ? 0U : sim_hal.gpioe_trace[pin].max_period_us;
 }
 
+uint32_t sim_step_period_count(int axis)
+{
+    const int pin = sim_step_pin(axis);
+    return (pin < 0) ? 0U : sim_hal.gpioe_trace[pin].period_log_count;
+}
+
+uint64_t sim_step_period_us_at(int axis, uint32_t index)
+{
+    const int pin = sim_step_pin(axis);
+
+    if (pin < 0 || index >= sim_hal.gpioe_trace[pin].period_log_count)
+    {
+        return 0U;
+    }
+
+    return (uint64_t)sim_hal.gpioe_trace[pin].period_log[index];
+}
+
 int sim_dir_level(int axis)
 {
     const int pin = sim_dir_pin(axis);

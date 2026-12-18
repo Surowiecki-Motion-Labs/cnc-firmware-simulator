@@ -47,6 +47,9 @@ uint64_t sim_step_first_period_us(int axis);
 uint64_t sim_step_last_period_us(int axis);
 uint64_t sim_step_min_period_us(int axis);
 uint64_t sim_step_max_period_us(int axis);
+/* Recorded step-to-step intervals (us): count and indexed sample. */
+uint32_t sim_step_period_count(int axis);
+uint64_t sim_step_period_us_at(int axis, uint32_t index);
 int sim_dir_level(int axis);
 int sim_ena_active(void);
 /* Spindle hardware outputs: TIM3 PWM compare, DIR (PE14), relay ENA (PE15). */

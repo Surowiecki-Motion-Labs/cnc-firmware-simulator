@@ -5,6 +5,7 @@
 #include "stm32h7xx_hal.h"
 
 #define SIM_GPIO_PIN_COUNT 16
+#define SIM_PIN_PERIOD_LOG_LEN 1024U
 
 typedef struct
 {
@@ -27,6 +28,9 @@ typedef struct
     uint64_t min_period_us;
     uint64_t max_period_us;
     uint32_t period_samples;
+    /* first SIM_PIN_PERIOD_LOG_LEN step intervals (us) for profile tests */
+    uint32_t period_log[SIM_PIN_PERIOD_LOG_LEN];
+    uint32_t period_log_count;
 } sim_pin_trace_t;
 
 typedef struct
