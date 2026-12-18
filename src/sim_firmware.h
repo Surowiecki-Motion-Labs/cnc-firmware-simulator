@@ -43,9 +43,16 @@ uint64_t sim_step_first_rise_us(int axis);
 uint64_t sim_step_last_pulse_width_us(int axis);
 uint64_t sim_step_min_pulse_width_us(int axis);
 uint64_t sim_step_max_pulse_width_us(int axis);
+uint64_t sim_step_first_period_us(int axis);
+uint64_t sim_step_last_period_us(int axis);
+uint64_t sim_step_min_period_us(int axis);
+uint64_t sim_step_max_period_us(int axis);
 int sim_dir_level(int axis);
 int sim_ena_active(void);
 uint64_t sim_now_us(void);
+
+/* Reset STEP/DIR trace statistics for one axis (keeps current pin levels). */
+void sim_step_trace_reset(int axis);
 
 /* Internal hooks used by the USB and HAL stubs. */
 void sim_usb_tx_capture(const char *data, size_t len);
