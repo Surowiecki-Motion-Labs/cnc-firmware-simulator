@@ -43,6 +43,7 @@ static void short_glitches_are_filtered_by_debounce(void)
     CHECK_EQ(st.estop, 1);
     CHECK(rtstatus_has_fault_mask(SAFETY_FAULT_ESTOP));
     sim_set_fault(SIM_FAULT_ESTOP, 0);
+    sim_advance_us(1000);
     CHECK_STR_EQ(sim_cmd("STOP;"), "OK:STOP\r\n");
     CHECK(rtstatus_has_fault_mask(0));
 
@@ -74,6 +75,7 @@ static void short_glitches_are_filtered_by_debounce(void)
     CHECK_EQ(st.alarm, 1);
     CHECK(rtstatus_has_fault_mask(SAFETY_FAULT_LIMIT_X));
     sim_set_fault(SIM_FAULT_LIMIT_X, 0);
+    sim_advance_us(1000);
     CHECK_STR_EQ(sim_cmd("STOP;"), "OK:STOP\r\n");
     CHECK(rtstatus_has_fault_mask(0));
 }
@@ -246,6 +248,7 @@ static void estop_aborts_homing(void)
     CHECK_EQ(st.homed[AXIS_Z], 0);
 
     sim_set_fault(SIM_FAULT_ESTOP, 0);
+    sim_advance_us(1000);
     CHECK_STR_EQ(sim_cmd("STOP;"), "OK:STOP\r\n");
     CHECK_EQ(sim_get_status(&st), 1);
     CHECK_EQ(st.estop, 0);
@@ -266,6 +269,7 @@ static void motion_after_homing_fault_recovers_after_stop(void)
     CHECK_EQ(st.alarm, 1);
 
     sim_set_fault(SIM_FAULT_ALARM_X, 0);
+    sim_advance_us(1000);
     CHECK_STR_EQ(sim_cmd("STOP;"), "OK:STOP\r\n");
     CHECK_EQ(sim_get_status(&st), 1);
     CHECK_EQ(st.alarm, 0);
@@ -277,7 +281,9 @@ static void motion_after_homing_fault_recovers_after_stop(void)
     sim_advance_us(700000);
     CHECK_EQ(sim_get_status(&st), 1);
     CHECK_EQ(st.busy, 0);
-    CHECK_EQ(st.position_steps[AXIS_X], base_steps + 1280);
+    /* manual GC resyncs position in micrometres: allow +-1 step rounding */
+    CHECK(st.position_steps[AXIS_X] >= base_steps + 1279);
+    CHECK(st.position_steps[AXIS_X] <= base_steps + 1281);
 }
 
 int main(void)
