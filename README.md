@@ -16,10 +16,10 @@ truncated final STEP pulse bug (firmware issue
 
 | Layer | In the simulator |
 | --- | --- |
-| CM7 logic | **real** `app.c`, G-code parser, command builder, program manager, IPC CM7, logger, `usb_rx`, `usbd_cdc_if.c` |
-| CM4 logic | **real** `app.c`, stepgen, motion_exec, axis, homing, safety, spindle, rt_status, IPC CM4 |
+| CM7 logic | **real** `app.c`, G-code parser, command builder, program manager, IPC CM7, logger, `usb_rx`, `usb_tx`, `usbd_cdc_if.c` |
+| CM4 logic | **real** `app.c`, stepgen, motion_exec, motion_planner, axis, homing, safety, spindle, rt_status, IPC CM4 |
 | IPC mailbox | real mailbox code (`IPC_MAILBOX_HOST_TEST` host storage instead of D2 SRAM) |
-| USB CDC | real `CDC_Receive_FS` / `usb_cdc_poll` / `CDC_Transmit_FS`; the USBD layer is stubbed (RX packets are injected, TX data is captured) |
+| USB CDC | real `CDC_Receive_FS` / `usb_cdc_poll` / `CDC_Transmit_FS`; the USBD layer is stubbed (RX packets are injected, TX data is captured, configurable IN transfer busy time) |
 | Clock / HAL | virtual: `HAL_GetTick()` from a microsecond clock, TIM1/TIM2 generate `HAL_TIM_PeriodElapsedCallback` from ARR (1 MHz tick), GPIO writes are traced (edge counts, pulse widths) |
 
 Both cores run their main loops every 100 µs of virtual time (CM4 first, then CM7);
@@ -35,7 +35,8 @@ TIM1/TIM2 interrupts are dispatched as events in the same virtual timeline.
 
 - CMake >= 3.16, C11 compiler (GCC/Clang/MSVC).
 - Checkout of [stm32h755-cnc-firmware](https://github.com/Surowiecki-Motion-Labs/stm32h755-cnc-firmware)
-  **1.1.x** (includes fix #26 from PR #27). The build looks for the firmware in this order:
+  **1.3.x** (recommended; also builds against 1.1.x — includes fix #26 from PR #27).
+  The build looks for the firmware in this order:
   1. `-DFIRMWARE_DIR=<path>`,
   2. sibling directory `../stm32h755-cnc-firmware`,
   3. `FetchContent` from GitHub (`develop`).
@@ -55,6 +56,8 @@ Test suites (CTest):
 | `test_sim_protocol` | `VER;`, `STATUS;`, `RTSTATUS;` (incl. `VER=`), `ADD/GC/RUN/CLEAR/STOP`, error responses, multiple lines in one USB packet, fragmented lines, `ERR:OVF` |
 | `test_sim_motion` | `G1` timing & 12800 steps / 10 mm at F600, 10 µs STEP pulse width (also the final pulse), `G0` XY interpolation (Bresenham), `G91` negative move, `FOVR` 50 %/150 % duration scaling, enable idle timeout |
 | `test_sim_control` | `GC:G28;` homed flags, `ADD:G28; RUN;` program completion, spindle `M3/M4/M5` + `SOVR`, `PAUSE`/`RESUME`/`STOP` during motion |
+| `test_sim_throughput` | steady-state streaming throughput (`>=100` lines/s targets after firmware #29/#30/#31), no lost pulses, STEP pulse widths, USBD TX-busy response burst |
+| `test_sim_planner` | trapezoidal speed profile (F12000 ramp: slow start/end, fast cruise), mid-move `FOVR:50`, corner program exact positions, STEP period metrics |
 
 ## CLI (`cnc-sim`)
 
@@ -77,17 +80,17 @@ OK:RUN
 > @advance 600
 [sim] advanced 600 ms (t=602000 us)
 > RTSTATUS;
-RTSTATUS:X=...;XU=1255;...;BUSY=1;...;VER=1.1.0
+RTSTATUS:X=...;XU=1255;...;BUSY=1;...;QF=7;QL=1;VER=1.3.0
 > @advance 1000
 [sim] advanced 1000 ms (t=1602000 us)
 > RTSTATUS;
-RTSTATUS:X=12800;...;XU=10000;...;BUSY=0;...;VER=1.1.0
+RTSTATUS:X=12800;...;XU=10000;...;BUSY=0;...;QF=8;QL=0;VER=1.3.0
 ```
 
 Note: after reset the drivers are disabled, so the first movement starts after the
-500 ms enable settle + 2 ms DIR setup (staged, non-blocking in firmware 1.1.x).
+500 ms enable settle + 2 ms DIR setup (staged, non-blocking in firmware 1.x).
 
 ## Version
 
-- Simulator: 0.1.0
-- Target firmware: 1.1.x (v1.1.1+ recommended — includes fix #26)
+- Simulator: 0.2.0
+- Target firmware: 1.3.x (v1.3.0+ recommended; compatible with 1.1.x)
