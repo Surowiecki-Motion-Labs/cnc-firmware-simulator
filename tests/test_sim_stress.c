@@ -147,6 +147,212 @@ static void streaming_arc_line_appended_while_running(void)
     CHECK(sim_step_max_pulse_width_us(1) <= 10);
 }
 
+static void program_ending_with_modal_line_waits_for_motion(void)
+{
+    rt_status_t st;
+
+    sim_reset();
+    CHECK_STR_EQ(sim_cmd("ADD:G1 X10000 F600;"), "OK:ADD [G1 X10000 F600;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G90;"), "OK:ADD [G90;]\r\n");
+    CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
+
+    sim_advance_us(600000); /* motion in progress, trailing G90 is modal */
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 1);
+    const char *status = sim_cmd("STATUS;");
+    CHECK(strstr(status, "STATUS:RUNNING") != 0);
+    CHECK(strstr(status, "COUNT=1 ") != 0);
+    CHECK(strstr(status, "INDEX=1 ") != 0);
+
+    int elapsed = 0;
+    CHECK_EQ(wait_program_idle(4000, &elapsed), 1);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 0);
+    CHECK_EQ(st.alarm, 0);
+    CHECK_EQ(st.position_steps[AXIS_X], 12800);
+    CHECK_EQ(st.position_um[AXIS_X], 10000);
+    CHECK_EQ(sim_step_edges(0), 12800U);
+    CHECK_EQ(sim_step_min_pulse_width_us(0), 10);
+    CHECK_EQ(sim_step_max_pulse_width_us(0), 10);
+    CHECK(strstr(sim_cmd("STATUS;"), "STATUS:IDLE COUNT=0 INDEX=2") != 0);
+}
+
+static void streaming_multi_chunk_arc_program(void)
+{
+    enum { PAIRS = 60, TOTAL_LINES = 1 + PAIRS * 2 };
+    static char lines[TOTAL_LINES][64];
+    rt_status_t st;
+    int next = 0;
+    int errors = 0;
+
+    sim_reset();
+    snprintf(lines[0], sizeof(lines[0]), "ADD:G91;");
+    for (int i = 0; i < PAIRS; i++)
+    {
+        snprintf(lines[1 + i * 2], sizeof(lines[0]), "ADD:G1 X500 F6000;");
+        snprintf(lines[2 + i * 2], sizeof(lines[0]), "ADD:G3 X-500 Y500 I-500 J0;");
+    }
+
+    /* initial chunk (32 lines) while IDLE */
+    for (; next < 32; next++)
+    {
+        const char *r = sim_cmd(lines[next]);
+        if (strstr(r, "OK:ADD") == 0)
+        {
+            errors++;
+            break;
+        }
+    }
+    CHECK_EQ(errors, 0);
+    CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
+
+    /* stream the remaining 89 lines while RUNNING (arc lines included) */
+    for (int ms = 0; ms < 8000; ms++)
+    {
+        sim_usb_tx_clear();
+        sim_usb_send_line("STATUS;");
+        sim_advance_us(1000);
+        const char *tx = sim_usb_tx_data();
+
+        if (strstr(tx, "STATUS:ERROR") != 0)
+        {
+            errors++;
+            break;
+        }
+        if (strstr(tx, "STATUS:IDLE") != 0 && next >= TOTAL_LINES)
+        {
+            break;
+        }
+        if (next < TOTAL_LINES)
+        {
+            for (int k = 0; k < 4 && next < TOTAL_LINES; k++)
+            {
+                sim_usb_tx_clear();
+                sim_usb_send_line(lines[next]);
+                sim_advance_us(1000);
+                const char *add_tx = sim_usb_tx_data();
+                if (strstr(add_tx, "OK:ADD") != 0)
+                {
+                    next++;
+                }
+                else if (strstr(add_tx, "ERR:FULL") != 0)
+                {
+                    break;
+                }
+                else
+                {
+                    errors++;
+                    break;
+                }
+            }
+        }
+        if (errors != 0)
+        {
+            break;
+        }
+    }
+
+    CHECK_EQ(errors, 0);
+    CHECK_EQ(next, TOTAL_LINES);
+    CHECK_EQ(wait_program_idle(2000, 0), 1);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 0);
+    CHECK_EQ(st.alarm, 0);
+    CHECK_EQ(st.position_steps[AXIS_X], 0);
+    CHECK_EQ(st.position_steps[AXIS_Y], PAIRS * 640);
+    CHECK_EQ(st.position_um[AXIS_X], 0);
+    CHECK_EQ(st.position_um[AXIS_Y], PAIRS * 500);
+    CHECK_EQ(sim_step_edges(0), (uint64_t)PAIRS * 1280U);
+    CHECK_EQ(sim_step_edges(1), (uint64_t)PAIRS * 640U);
+    CHECK_EQ(sim_step_edges(2), 0U);
+    CHECK(sim_step_min_pulse_width_us(0) >= 8);
+    CHECK(sim_step_max_pulse_width_us(0) <= 10);
+    CHECK(sim_step_min_pulse_width_us(1) >= 8);
+    CHECK(sim_step_max_pulse_width_us(1) <= 10);
+}
+
+static void pause_then_stop_while_paused_recovers(void)
+{
+    rt_status_t st;
+    int elapsed = 0;
+
+    sim_reset();
+    CHECK_STR_EQ(sim_cmd("ADD:G90;"), "OK:ADD [G90;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G1 X10000 F600;"), "OK:ADD [G1 X10000 F600;]\r\n");
+    CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
+    sim_advance_us(600000);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 1);
+
+    CHECK_STR_EQ(sim_cmd("PAUSE;"), "OK:PAUSE\r\n");
+    CHECK(strstr(sim_cmd("STATUS;"), "STATUS:PAUSED") != 0);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(sim_ena_active(), 0);
+    const int32_t stopped_x = st.position_steps[AXIS_X];
+    CHECK(stopped_x > 0 && stopped_x < 12800);
+
+    CHECK_STR_EQ(sim_cmd("STOP;"), "OK:STOP\r\n");
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 0);
+    CHECK_EQ(sim_ena_active(), 0);
+    CHECK(strstr(sim_cmd("STATUS;"), "STATUS:IDLE COUNT=0") != 0);
+    CHECK_STR_EQ(sim_cmd("RESUME;"), "ERR:STATE [RESUME;]\r\n");
+
+    sim_advance_us(100000);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.position_steps[AXIS_X], stopped_x);
+
+    CHECK_STR_EQ(sim_cmd("ADD:G90;"), "OK:ADD [G90;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G1 X0 Y0 F6000;"), "OK:ADD [G1 X0 Y0 F6000;]\r\n");
+    CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
+    CHECK_EQ(wait_program_idle(4000, &elapsed), 1);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 0);
+    CHECK_EQ(st.position_steps[AXIS_X], 0);
+    CHECK_EQ(st.position_steps[AXIS_Y], 0);
+}
+
+static void estop_mid_arc_latches_and_stop_recovers(void)
+{
+    rt_status_t st;
+    int elapsed = 0;
+
+    sim_reset();
+    CHECK_STR_EQ(sim_cmd("ADD:G90;"), "OK:ADD [G90;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G1 X1000 Y0 F6000;"), "OK:ADD [G1 X1000 Y0 F6000;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G2 X1000 Y0 I-1000 J0 F6000;"),
+                 "OK:ADD [G2 X1000 Y0 I-1000 J0 F6000;]\r\n");
+    CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
+
+    sim_advance_us(540000);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 1);
+    sim_set_fault(SIM_FAULT_ESTOP, 1);
+    sim_advance_us(1000);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.estop, 1);
+    CHECK_EQ(st.busy, 0);
+    CHECK_EQ(sim_ena_active(), 0);
+    CHECK(strstr(sim_cmd("RTSTATUS;"), "FLT=1;") != 0);
+    CHECK(strstr(sim_cmd("STATUS;"), "STATUS:ERROR") != 0);
+
+    sim_set_fault(SIM_FAULT_ESTOP, 0);
+    sim_advance_us(1000);
+    CHECK_STR_EQ(sim_cmd("STOP;"), "OK:STOP\r\n");
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.estop, 0);
+    CHECK(strstr(sim_cmd("STATUS;"), "STATUS:IDLE COUNT=0") != 0);
+
+    CHECK_STR_EQ(sim_cmd("ADD:G90;"), "OK:ADD [G90;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G1 X500 Y0 F6000;"), "OK:ADD [G1 X500 Y0 F6000;]\r\n");
+    CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
+    CHECK_EQ(wait_program_idle(4000, &elapsed), 1);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 0);
+    CHECK_EQ(st.position_steps[AXIS_X], 640);
+    CHECK_EQ(st.position_steps[AXIS_Y], 0);
+}
+
 static void manual_gc_move_then_programmed_arc(void)
 {
     rt_status_t st;
@@ -671,9 +877,13 @@ int main(void)
 {
     RUN_TEST(mixed_arcs_g90_g91_exact_path);
     RUN_TEST(streaming_arc_line_appended_while_running);
+    RUN_TEST(program_ending_with_modal_line_waits_for_motion);
+    RUN_TEST(streaming_multi_chunk_arc_program);
     RUN_TEST(manual_gc_move_then_programmed_arc);
     RUN_TEST(stop_succeeds_at_any_arc_phase);
     RUN_TEST(pause_resume_mid_arc_keeps_exact_position);
+    RUN_TEST(pause_then_stop_while_paused_recovers);
+    RUN_TEST(estop_mid_arc_latches_and_stop_recovers);
     RUN_TEST(stop_and_restart_mid_arc_recovers);
     RUN_TEST(alarm_mid_arc_latches_and_stop_recovers);
     RUN_TEST(feed_override_during_full_circle);

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(cnc_firmware_simulator VERSION 0.4.1 LANGUAGES C)
+project(cnc_firmware_simulator VERSION 0.4.2 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -8,7 +8,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 enable_testing()
 
 # --- Locate the firmware sources ---------------------------------------------
-set(FIRMWARE_DIR "" CACHE PATH "Path to stm32h755-cnc-firmware checkout (v1.6.1 recommended)")
+set(FIRMWARE_DIR "" CACHE PATH "Path to stm32h755-cnc-firmware checkout (v1.6.2 recommended)")
 
 if(NOT FIRMWARE_DIR)
     get_filename_component(_sibling "${CMAKE_CURRENT_SOURCE_DIR}/../stm32h755-cnc-firmware" ABSOLUTE)
@@ -106,6 +106,7 @@ endif()
 # --- CLI -----------------------------------------------------------------------
 add_executable(cnc-sim cli/main.c)
 target_link_libraries(cnc-sim PRIVATE cnc_sim)
+target_compile_definitions(cnc-sim PRIVATE CNC_SIM_VERSION="${PROJECT_VERSION}")
 if(WIN32)
     target_link_libraries(cnc-sim PRIVATE ws2_32)
 endif()
@@ -119,3 +120,10 @@ foreach(test_name test_sim_protocol test_sim_motion test_sim_control test_sim_th
     endif()
     add_test(NAME ${test_name} COMMAND ${test_name})
 endforeach()
+
+add_test(NAME test_cli_version COMMAND cnc-sim --version)
+set_tests_properties(test_cli_version PROPERTIES
+    PASS_REGULAR_EXPRESSION "cnc-sim ${PROJECT_VERSION}")
+add_test(NAME test_cli_help COMMAND cnc-sim --help)
+set_tests_properties(test_cli_help PROPERTIES
+    PASS_REGULAR_EXPRESSION "cnc-sim ${PROJECT_VERSION}")
