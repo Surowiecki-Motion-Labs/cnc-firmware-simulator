@@ -35,7 +35,7 @@ TIM1/TIM2 interrupts are dispatched as events in the same virtual timeline.
 
 - CMake >= 3.16, C11 compiler (GCC/Clang/MSVC).
 - Checkout of [stm32h755-cnc-firmware](https://github.com/Surowiecki-Motion-Labs/stm32h755-cnc-firmware)
-  **1.3.x** (recommended; also builds against 1.1.x — includes fix #26 from PR #27).
+  **1.4.x** (recommended; also builds against 1.1.x — includes fix #26 from PR #27).
   The build looks for the firmware in this order:
   1. `-DFIRMWARE_DIR=<path>`,
   2. sibling directory `../stm32h755-cnc-firmware`,
@@ -102,11 +102,11 @@ OK:RUN
 > @advance 600
 [sim] advanced 600 ms (t=602000 us)
 > RTSTATUS;
-RTSTATUS:X=...;XU=1255;...;BUSY=1;...;QF=7;QL=1;VER=1.3.0
+RTSTATUS:X=...;XU=1255;...;BUSY=1;...;SPWM=300;SENA=1;QF=7;QL=1;VER=1.4.0
 > @advance 1000
 [sim] advanced 1000 ms (t=1602000 us)
 > RTSTATUS;
-RTSTATUS:X=12800;...;XU=10000;...;BUSY=0;...;QF=8;QL=0;VER=1.3.0
+RTSTATUS:X=12800;...;XU=10000;...;BUSY=0;...;QF=8;QL=0;VER=1.4.0
 ```
 
 Note: after reset the drivers are disabled, so the first movement starts after the
@@ -114,5 +114,5 @@ Note: after reset the drivers are disabled, so the first movement starts after t
 
 ## Version
 
-- Simulator: 0.2.0
-- Target firmware: 1.3.x (v1.3.0+ recommended; compatible with 1.1.x)
+- Simulator: 0.3.0
+- Target firmware: 1.4.x (v1.4.0+ recommended; compatible with 1.1.x)
