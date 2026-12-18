@@ -1,5 +1,6 @@
 #include "test_util.h"
 #include "sim_firmware.h"
+#include "test_sim_homing.h"
 
 #include <string.h>
 
@@ -17,6 +18,7 @@ static void homing_command_sets_homed_flags(void)
 
     sim_reset();
     CHECK_STR_EQ(sim_cmd("GC:G28;"), "OK:GC [G28;]\r\n");
+    CHECK(sim_run_physical_homing());
     sim_advance_us(5000);
 
     CHECK_EQ(sim_get_status(&st), 1);
@@ -36,6 +38,7 @@ static void program_with_g28_completes(void)
     CHECK_STR_EQ(sim_cmd("ADD:G28;"), "OK:ADD [G28;]\r\n");
     CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
 
+    CHECK(sim_run_physical_homing());
     sim_advance_us(20000);
 
     CHECK_STR_EQ(sim_cmd("STATUS;"), "STATUS:IDLE COUNT=0 INDEX=1 FREE=32\r\n");
