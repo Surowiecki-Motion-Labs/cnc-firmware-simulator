@@ -58,6 +58,20 @@ Test suites (CTest):
 | `test_sim_control` | `GC:G28;` homed flags, `ADD:G28; RUN;` program completion, spindle `M3/M4/M5` + `SOVR`, `PAUSE`/`RESUME`/`STOP` during motion |
 | `test_sim_throughput` | steady-state streaming throughput (`>=100` lines/s targets after firmware #29/#30/#31), no lost pulses, STEP pulse widths, USBD TX-busy response burst |
 | `test_sim_planner` | trapezoidal speed profile (F12000 ramp: slow start/end, fast cruise), mid-move `FOVR:50`, corner program exact positions, STEP period metrics |
+| `test_sim_inputs` | virtual GPIO inputs (`HAL_GPIO_ReadPin`), pull-up defaults, injection API, input/output separation |
+| `test_sim_safety` | virtual E-stop / driver ALARM / limit switches: motion stop + ENA off + latched fault + program ERROR, STOP recovery, continuous motion away from an active limit, E-stop aborting physical homing |
+
+## Virtual safety inputs (firmware #12)
+
+The simulator maps semantic fault inputs to the firmware safety pins:
+
+```c
+sim_set_fault(SIM_FAULT_ESTOP, 1);      /* active-low E-stop input */
+sim_set_fault(SIM_FAULT_ALARM_Y, 1);    /* CL57Y driver alarm */
+sim_set_fault(SIM_FAULT_LIMIT_X, 1);    /* X limit/home switch */
+```
+
+Physical homing (`GC:G28;` / `ADD:G28; RUN;`) seeks the negative direction until the virtual limit switch is asserted, stops, backs off 0.25 mm and marks the axis homed. Faults are latched in CM4; release the input and send `STOP;` to reset them.
 
 ## CLI (`cnc-sim`)
 
