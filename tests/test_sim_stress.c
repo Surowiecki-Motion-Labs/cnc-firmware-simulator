@@ -1,5 +1,6 @@
 #include "test_util.h"
 #include "sim_firmware.h"
+#include "test_sim_homing.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -351,6 +352,129 @@ static void estop_mid_arc_latches_and_stop_recovers(void)
     CHECK_EQ(st.busy, 0);
     CHECK_EQ(st.position_steps[AXIS_X], 640);
     CHECK_EQ(st.position_steps[AXIS_Y], 0);
+}
+
+static void trailing_modal_line_then_appended_move_while_running(void)
+{
+    rt_status_t st;
+    int elapsed = 0;
+
+    sim_reset();
+    CHECK_STR_EQ(sim_cmd("ADD:G1 X10000 F600;"), "OK:ADD [G1 X10000 F600;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G90;"), "OK:ADD [G90;]\r\n");
+    CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
+
+    sim_advance_us(600000); /* G1 running, trailing modal G90 pending */
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 1);
+
+    /* append a new line while RUNNING after the trailing modal line */
+    CHECK_STR_EQ(sim_cmd("ADD:G1 X0 Y1000 F6000;"),
+                 "OK:ADD [G1 X0 Y1000 F6000;]\r\n");
+
+    CHECK_EQ(wait_program_idle(5000, &elapsed), 1);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 0);
+    CHECK_EQ(st.alarm, 0);
+    CHECK_EQ(st.position_steps[AXIS_X], 0);
+    CHECK_EQ(st.position_steps[AXIS_Y], 1280);
+    CHECK_EQ(st.position_um[AXIS_X], 0);
+    CHECK_EQ(st.position_um[AXIS_Y], 1000);
+    CHECK(strstr(sim_cmd("STATUS;"), "STATUS:IDLE COUNT=0 INDEX=3") != 0);
+}
+
+static void large_radius_quarter_arc_exact(void)
+{
+    rt_status_t st;
+
+    sim_reset();
+    CHECK_STR_EQ(sim_cmd("ADD:G90;"), "OK:ADD [G90;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G1 X30000 Y0 F12000;"), "OK:ADD [G1 X30000 Y0 F12000;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G3 X0 Y30000 I-30000 J0 F12000;"),
+                 "OK:ADD [G3 X0 Y30000 I-30000 J0 F12000;]\r\n");
+    CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
+
+    int elapsed = 0;
+    CHECK_EQ(wait_program_idle(5000, &elapsed), 1);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 0);
+    CHECK_EQ(st.alarm, 0);
+    CHECK_EQ(st.position_steps[AXIS_X], 0);
+    CHECK_EQ(st.position_steps[AXIS_Y], 38400);
+    CHECK_EQ(st.position_steps[AXIS_Z], 0);
+    CHECK_EQ(st.position_um[AXIS_X], 0);
+    CHECK_EQ(st.position_um[AXIS_Y], 30000);
+    CHECK_EQ(sim_step_edges(0), 76800U); /* 38400 linear + 38400 arc back */
+    CHECK_EQ(sim_step_edges(1), 38400U);
+    CHECK(sim_step_min_pulse_width_us(0) >= 4);
+    CHECK(sim_step_max_pulse_width_us(0) <= 10);
+    CHECK(sim_step_min_pulse_width_us(1) >= 4);
+    CHECK(sim_step_max_pulse_width_us(1) <= 10);
+}
+
+static void full_circle_with_only_i_word(void)
+{
+    rt_status_t st;
+
+    sim_reset();
+    CHECK_STR_EQ(sim_cmd("ADD:G90;"), "OK:ADD [G90;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G1 X1000 Y0 F6000;"), "OK:ADD [G1 X1000 Y0 F6000;]\r\n");
+    /* J omitted -> 0, I=-1000 defines the full circle center */
+    CHECK_STR_EQ(sim_cmd("ADD:G2 X1000 Y0 I-1000 F6000;"),
+                 "OK:ADD [G2 X1000 Y0 I-1000 F6000;]\r\n");
+    CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
+
+    int elapsed = 0;
+    CHECK_EQ(wait_program_idle(4000, &elapsed), 1);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 0);
+    CHECK_EQ(st.alarm, 0);
+    CHECK_EQ(st.position_steps[AXIS_X], 1280);
+    CHECK_EQ(st.position_steps[AXIS_Y], 0);
+    CHECK_EQ(sim_step_edges(0), 1280U + 5120U);
+    CHECK_EQ(sim_step_edges(1), 5120U);
+    CHECK(sim_step_min_pulse_width_us(0) >= 8);
+    CHECK(sim_step_max_pulse_width_us(0) <= 10);
+}
+
+static void homing_resets_program_position_for_incremental_moves(void)
+{
+    rt_status_t st;
+    int elapsed = 0;
+
+    sim_reset();
+    /* move away from machine zero before homing */
+    CHECK_STR_EQ(sim_cmd("GC:G90;"), "OK:GC [G90;]\r\n");
+    CHECK_STR_EQ(sim_cmd("GC:G1 X1000 Y0 F6000;"), "OK:GC [G1 X1000 Y0 F6000;]\r\n");
+    sim_advance_us(600000);
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 0);
+    CHECK_EQ(st.position_steps[AXIS_X], 1280);
+
+    for (int axis = 0; axis < 3; axis++)
+    {
+        sim_step_trace_reset(axis);
+    }
+    sim_usb_tx_clear();
+
+    CHECK_STR_EQ(sim_cmd("ADD:G28;"), "OK:ADD [G28;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G91;"), "OK:ADD [G91;]\r\n");
+    CHECK_STR_EQ(sim_cmd("ADD:G1 X500 F6000;"), "OK:ADD [G1 X500 F6000;]\r\n");
+    CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
+
+    CHECK(sim_run_physical_homing());
+    CHECK_EQ(wait_program_idle(5000, &elapsed), 1);
+
+    CHECK_EQ(sim_get_status(&st), 1);
+    CHECK_EQ(st.busy, 0);
+    CHECK_EQ(st.alarm, 0);
+    CHECK_EQ(st.all_homed, 1);
+    /* after homing coordinates are (0,0,0); G91 X500 must move exactly 500 um */
+    CHECK_EQ(st.position_steps[AXIS_X], 640);
+    CHECK_EQ(st.position_steps[AXIS_Y], 0);
+    CHECK_EQ(st.position_steps[AXIS_Z], 0);
+    CHECK_EQ(st.position_um[AXIS_X], 500);
+    CHECK_EQ(st.position_um[AXIS_Y], 0);
 }
 
 static void manual_gc_move_then_programmed_arc(void)
@@ -878,7 +1002,11 @@ int main(void)
     RUN_TEST(mixed_arcs_g90_g91_exact_path);
     RUN_TEST(streaming_arc_line_appended_while_running);
     RUN_TEST(program_ending_with_modal_line_waits_for_motion);
+    RUN_TEST(trailing_modal_line_then_appended_move_while_running);
     RUN_TEST(streaming_multi_chunk_arc_program);
+    RUN_TEST(large_radius_quarter_arc_exact);
+    RUN_TEST(full_circle_with_only_i_word);
+    RUN_TEST(homing_resets_program_position_for_incremental_moves);
     RUN_TEST(manual_gc_move_then_programmed_arc);
     RUN_TEST(stop_succeeds_at_any_arc_phase);
     RUN_TEST(pause_resume_mid_arc_keeps_exact_position);
