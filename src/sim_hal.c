@@ -17,6 +17,9 @@ void sim_hal_reset(void)
 {
     memset(&sim_hal, 0, sizeof(sim_hal));
 
+    sim_hal.gpioe_in = 0xFFFFU; /* external pull-ups: active-low inputs idle high */
+    sim_hal.gpioa_in = 0xFFFFU;
+
     htim1.Instance = &sim_tim1_instance;
     htim2.Instance = &sim_tim2_instance;
 
@@ -145,6 +148,49 @@ void HAL_GPIO_WritePin(GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin, GPIO_PinState Pin
 
         sim_trace_pin(&traces[bit], level, sim_hal.now_us);
     }
+}
+
+void sim_hal_set_input(GPIO_TypeDef *GPIOx, uint16_t pin, int level)
+{
+    uint32_t *in_reg = 0;
+
+    if (GPIOx == GPIOE)
+    {
+        in_reg = &sim_hal.gpioe_in;
+    }
+    else if (GPIOx == GPIOA)
+    {
+        in_reg = &sim_hal.gpioa_in;
+    }
+    else
+    {
+        return;
+    }
+
+    if (level != 0)
+    {
+        *in_reg |= pin;
+    }
+    else
+    {
+        *in_reg &= (uint32_t)~pin;
+    }
+}
+
+GPIO_PinState HAL_GPIO_ReadPin(GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin)
+{
+    uint32_t in_reg = 0U;
+
+    if (GPIOx == GPIOE)
+    {
+        in_reg = sim_hal.gpioe_in;
+    }
+    else if (GPIOx == GPIOA)
+    {
+        in_reg = sim_hal.gpioa_in;
+    }
+
+    return ((in_reg & GPIO_Pin) != 0U) ? GPIO_PIN_SET : GPIO_PIN_RESET;
 }
 
 void HAL_Delay(uint32_t Delay)

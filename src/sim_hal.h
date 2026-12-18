@@ -47,6 +47,8 @@ typedef struct
 
     uint32_t gpioe_out;
     uint32_t gpioa_out;
+    uint32_t gpioe_in;  /* injected input levels (default: pull-up high) */
+    uint32_t gpioa_in;
     sim_pin_trace_t gpioe_trace[SIM_GPIO_PIN_COUNT];
     sim_pin_trace_t gpioa_trace[SIM_GPIO_PIN_COUNT];
 } sim_hal_state_t;
@@ -54,5 +56,8 @@ typedef struct
 extern sim_hal_state_t sim_hal;
 
 void sim_hal_reset(void);
+
+/* Drives an external input level on a GPIO pin (independent of output latch). */
+void sim_hal_set_input(GPIO_TypeDef *GPIOx, uint16_t pin, int level);
 
 #endif /* SIM_HAL_H */
