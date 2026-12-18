@@ -97,6 +97,14 @@ stdin (or `--script FILE`):
 - `@status` prints simulated hardware state (positions, step pulse counts, ENA, pulse width),
 - `@reset` resets the simulated machine.
 
+### TCP bridge mode (HMI integration)
+
+`cnc-sim --tcp 5555` starts a TCP server on `tcp://127.0.0.1:5555` with the same
+line-based protocol (commands, `@advance`, `@status`, `@reset`). The HMI can connect
+to `tcp://127.0.0.1:5555` through its simulator bridge; when the client disconnects the
+simulator keeps the machine state and accepts the next client, so HMI reconnect and
+`STATUS`/`RTSTATUS` resynchronisation can be tested end-to-end without hardware.
+
 Example:
 
 ```text
