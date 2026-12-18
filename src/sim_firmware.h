@@ -54,6 +54,22 @@ uint64_t sim_now_us(void);
 /* Reset STEP/DIR trace statistics for one axis (keeps current pin levels). */
 void sim_step_trace_reset(int axis);
 
+/* Fault inputs wired to the firmware safety inputs (active level from firmware config). */
+typedef enum
+{
+    SIM_FAULT_ESTOP = 0,
+    SIM_FAULT_LIMIT_X,
+    SIM_FAULT_LIMIT_Y,
+    SIM_FAULT_LIMIT_Z,
+    SIM_FAULT_ALARM_X,
+    SIM_FAULT_ALARM_Y,
+    SIM_FAULT_ALARM_Z,
+    SIM_FAULT_COUNT
+} sim_fault_t;
+
+void sim_set_fault(sim_fault_t fault, int active);
+int sim_get_fault(sim_fault_t fault);
+
 /* Internal hooks used by the USB and HAL stubs. */
 void sim_usb_tx_capture(const char *data, size_t len);
 void sim_usbd_stub_init(void);
