@@ -3,6 +3,8 @@
 #include "ipc_mailbox.h"
 #include "ipc_cm7.h"
 #include "usbd_cdc.h"
+#include "main.h"
+#include "config_cm4.h"
 
 #include <string.h>
 
@@ -305,6 +307,49 @@ int sim_dir_level(int axis)
     return (pin < 0) ? 0 : sim_hal.gpioe_trace[pin].level;
 }
 
+typedef struct
+{
+    GPIO_TypeDef *port;
+    uint16_t pin;
+    GPIO_PinState active_state;
+} sim_fault_pin_t;
+
+static const sim_fault_pin_t sim_fault_pins[SIM_FAULT_COUNT] =
+{
+    [SIM_FAULT_ESTOP]   = { SAFETY_ESTOP_PORT, SAFETY_ESTOP_PIN, SAFETY_ESTOP_ACTIVE_STATE },
+    [SIM_FAULT_LIMIT_X] = { X_LIMIT_GPIO_Port, X_LIMIT_Pin, SAFETY_LIMIT_ACTIVE_STATE },
+    [SIM_FAULT_LIMIT_Y] = { Y_LIMIT_GPIO_Port, Y_LIMIT_Pin, SAFETY_LIMIT_ACTIVE_STATE },
+    [SIM_FAULT_LIMIT_Z] = { Z_LIMIT_GPIO_Port, Z_LIMIT_Pin, SAFETY_LIMIT_ACTIVE_STATE },
+    [SIM_FAULT_ALARM_X] = { X_ALARM_GPIO_Port, X_ALARM_Pin, SAFETY_ALARM_ACTIVE_STATE },
+    [SIM_FAULT_ALARM_Y] = { Y_ALARM_GPIO_Port, Y_ALARM_Pin, SAFETY_ALARM_ACTIVE_STATE },
+    [SIM_FAULT_ALARM_Z] = { Z_ALARM_GPIO_Port, Z_ALARM_Pin, SAFETY_ALARM_ACTIVE_STATE }
+};
+
+void sim_set_fault(sim_fault_t fault, int active)
+{
+    if ((int)fault < 0 || fault >= SIM_FAULT_COUNT)
+    {
+        return;
+    }
+
+    const sim_fault_pin_t *pin = &sim_fault_pins[fault];
+    const int active_level = (pin->active_state == GPIO_PIN_SET) ? 1 : 0;
+    const int level = (active != 0) ? active_level : !active_level;
+
+    sim_hal_set_input(pin->port, pin->pin, level);
+}
+
+int sim_get_fault(sim_fault_t fault)
+{
+    if ((int)fault < 0 || fault >= SIM_FAULT_COUNT)
+    {
+        return 0;
+    }
+
+    const sim_fault_pin_t *pin = &sim_fault_pins[fault];
+    return (HAL_GPIO_ReadPin(pin->port, pin->pin) == pin->active_state) ? 1 : 0;
+}
+
 void sim_step_trace_reset(int axis)
 {
     const int pin = sim_step_pin(axis);
@@ -319,6 +364,26 @@ void sim_step_trace_reset(int axis)
     sim_hal.gpioe_trace[pin].level = level;
     sim_hal.gpioe_trace[pin].min_pulse_width_us = UINT64_MAX;
     sim_hal.gpioe_trace[pin].min_period_us = UINT64_MAX;
+}
+
+int sim_spindle_dir_level(void)
+{
+    return (sim_hal.gpioe_out & (1UL << 14)) ? 1 : 0; /* PE14 DIR: high = CW */
+}
+
+int sim_spindle_ena_active(void)
+{
+    return (sim_hal.gpioe_out & (1UL << 15)) ? 1 : 0; /* PE15 relay active high */
+}
+
+uint32_t sim_spindle_pwm_compare(void)
+{
+    return sim_hal.pwm_compare;
+}
+
+int sim_spindle_pwm_running(void)
+{
+    return sim_hal.pwm_running;
 }
 
 int sim_ena_active(void)

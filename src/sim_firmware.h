@@ -49,10 +49,31 @@ uint64_t sim_step_min_period_us(int axis);
 uint64_t sim_step_max_period_us(int axis);
 int sim_dir_level(int axis);
 int sim_ena_active(void);
+/* Spindle hardware outputs: TIM3 PWM compare, DIR (PE14), relay ENA (PE15). */
+int sim_spindle_dir_level(void);
+int sim_spindle_ena_active(void);
+uint32_t sim_spindle_pwm_compare(void);
+int sim_spindle_pwm_running(void);
 uint64_t sim_now_us(void);
 
 /* Reset STEP/DIR trace statistics for one axis (keeps current pin levels). */
 void sim_step_trace_reset(int axis);
+
+/* Fault inputs wired to the firmware safety inputs (active level from firmware config). */
+typedef enum
+{
+    SIM_FAULT_ESTOP = 0,
+    SIM_FAULT_LIMIT_X,
+    SIM_FAULT_LIMIT_Y,
+    SIM_FAULT_LIMIT_Z,
+    SIM_FAULT_ALARM_X,
+    SIM_FAULT_ALARM_Y,
+    SIM_FAULT_ALARM_Z,
+    SIM_FAULT_COUNT
+} sim_fault_t;
+
+void sim_set_fault(sim_fault_t fault, int active);
+int sim_get_fault(sim_fault_t fault);
 
 /* Internal hooks used by the USB and HAL stubs. */
 void sim_usb_tx_capture(const char *data, size_t len);

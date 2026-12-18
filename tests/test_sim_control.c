@@ -1,5 +1,6 @@
 #include "test_util.h"
 #include "sim_firmware.h"
+#include "test_sim_homing.h"
 
 #include <string.h>
 
@@ -17,6 +18,7 @@ static void homing_command_sets_homed_flags(void)
 
     sim_reset();
     CHECK_STR_EQ(sim_cmd("GC:G28;"), "OK:GC [G28;]\r\n");
+    CHECK(sim_run_physical_homing());
     sim_advance_us(5000);
 
     CHECK_EQ(sim_get_status(&st), 1);
@@ -36,6 +38,7 @@ static void program_with_g28_completes(void)
     CHECK_STR_EQ(sim_cmd("ADD:G28;"), "OK:ADD [G28;]\r\n");
     CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
 
+    CHECK(sim_run_physical_homing());
     sim_advance_us(20000);
 
     CHECK_STR_EQ(sim_cmd("STATUS;"), "STATUS:IDLE COUNT=0 INDEX=1 FREE=32\r\n");
@@ -49,18 +52,32 @@ static void spindle_commands_and_override(void)
     CHECK_STR_EQ(sim_cmd("GC:M3 S6000;"), "OK:GC [M3 S6000;]\r\n");
     rt = sim_cmd("RTSTATUS;");
     CHECK(strstr(rt, "SPON=1;SBRPM=6000;SERPM=6000;SOVR=100;SDIR=1;") != 0);
+    CHECK(strstr(rt, "SPWM=300;SENA=1;") != 0);
+    CHECK_EQ(sim_spindle_pwm_running(), 1);
+    CHECK_EQ(sim_spindle_pwm_compare(), 300U);
+    CHECK_EQ(sim_spindle_dir_level(), 1);
+    CHECK_EQ(sim_spindle_ena_active(), 1);
 
     CHECK_STR_EQ(sim_cmd("SOVR:50;"), "OK:SOVR [50]\r\n");
     rt = sim_cmd("RTSTATUS;");
     CHECK(strstr(rt, "SPON=1;SBRPM=6000;SERPM=3000;SOVR=50;SDIR=1;") != 0);
+    CHECK(strstr(rt, "SPWM=150;SENA=1;") != 0);
+    CHECK_EQ(sim_spindle_pwm_compare(), 150U);
 
     CHECK_STR_EQ(sim_cmd("GC:M4 S8000;"), "OK:GC [M4 S8000;]\r\n");
     rt = sim_cmd("RTSTATUS;");
     CHECK(strstr(rt, "SPON=1;SBRPM=8000;SERPM=4000;SOVR=50;SDIR=0;") != 0);
+    CHECK(strstr(rt, "SPWM=200;SENA=1;") != 0);
+    CHECK_EQ(sim_spindle_dir_level(), 0);
+    CHECK_EQ(sim_spindle_ena_active(), 1);
+    CHECK_EQ(sim_spindle_pwm_compare(), 200U);
 
     CHECK_STR_EQ(sim_cmd("GC:M5;"), "OK:GC [M5;]\r\n");
     rt = sim_cmd("RTSTATUS;");
     CHECK(strstr(rt, "SPON=0;SBRPM=8000;SERPM=0;SOVR=50;SDIR=0;") != 0);
+    CHECK(strstr(rt, "SPWM=0;SENA=0;") != 0);
+    CHECK_EQ(sim_spindle_pwm_compare(), 0U);
+    CHECK_EQ(sim_spindle_ena_active(), 0);
 }
 
 static void pause_resume_and_stop_during_move(void)

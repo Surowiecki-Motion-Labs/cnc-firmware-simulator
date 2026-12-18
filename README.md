@@ -35,7 +35,7 @@ TIM1/TIM2 interrupts are dispatched as events in the same virtual timeline.
 
 - CMake >= 3.16, C11 compiler (GCC/Clang/MSVC).
 - Checkout of [stm32h755-cnc-firmware](https://github.com/Surowiecki-Motion-Labs/stm32h755-cnc-firmware)
-  **1.3.x** (recommended; also builds against 1.1.x — includes fix #26 from PR #27).
+  **1.4.x** (recommended; also builds against 1.1.x — includes fix #26 from PR #27).
   The build looks for the firmware in this order:
   1. `-DFIRMWARE_DIR=<path>`,
   2. sibling directory `../stm32h755-cnc-firmware`,
@@ -58,6 +58,28 @@ Test suites (CTest):
 | `test_sim_control` | `GC:G28;` homed flags, `ADD:G28; RUN;` program completion, spindle `M3/M4/M5` + `SOVR`, `PAUSE`/`RESUME`/`STOP` during motion |
 | `test_sim_throughput` | steady-state streaming throughput (`>=100` lines/s targets after firmware #29/#30/#31), no lost pulses, STEP pulse widths, USBD TX-busy response burst |
 | `test_sim_planner` | trapezoidal speed profile (F12000 ramp: slow start/end, fast cruise), mid-move `FOVR:50`, corner program exact positions, STEP period metrics |
+| `test_sim_inputs` | virtual GPIO inputs (`HAL_GPIO_ReadPin`), pull-up defaults, injection API, input/output separation |
+| `test_sim_safety` | virtual E-stop / driver ALARM / limit switches: motion stop + ENA off + latched fault + program ERROR, STOP recovery, continuous motion away from an active limit, E-stop aborting physical homing |
+
+## Virtual spindle outputs (firmware #13)
+
+TIM3_CH1 PWM is modelled in the HAL stub (`sim_hal.pwm_compare`, `pwm_running`);
+`sim_spindle_pwm_compare()`, `sim_spindle_pwm_running()`, `sim_spindle_dir_level()`
+(PE14) and `sim_spindle_ena_active()` (PE15) expose the hardware outputs. `RTSTATUS`
+reports `SPWM` (duty permille 0..1000) and `SENA` (relay output state); `test_sim_control`
+checks M3/M4/M5 + `SOVR` and `test_sim_safety` checks that E-stop switches the spindle off.
+
+## Virtual safety inputs (firmware #12)
+
+The simulator maps semantic fault inputs to the firmware safety pins:
+
+```c
+sim_set_fault(SIM_FAULT_ESTOP, 1);      /* active-low E-stop input */
+sim_set_fault(SIM_FAULT_ALARM_Y, 1);    /* CL57Y driver alarm */
+sim_set_fault(SIM_FAULT_LIMIT_X, 1);    /* X limit/home switch */
+```
+
+Physical homing (`GC:G28;` / `ADD:G28; RUN;`) seeks the negative direction until the virtual limit switch is asserted, stops, backs off 0.25 mm and marks the axis homed. Faults are latched in CM4; release the input and send `STOP;` to reset them.
 
 ## CLI (`cnc-sim`)
 
@@ -80,11 +102,11 @@ OK:RUN
 > @advance 600
 [sim] advanced 600 ms (t=602000 us)
 > RTSTATUS;
-RTSTATUS:X=...;XU=1255;...;BUSY=1;...;QF=7;QL=1;VER=1.3.0
+RTSTATUS:X=...;XU=1255;...;BUSY=1;...;SPWM=300;SENA=1;QF=7;QL=1;VER=1.4.0
 > @advance 1000
 [sim] advanced 1000 ms (t=1602000 us)
 > RTSTATUS;
-RTSTATUS:X=12800;...;XU=10000;...;BUSY=0;...;QF=8;QL=0;VER=1.3.0
+RTSTATUS:X=12800;...;XU=10000;...;BUSY=0;...;QF=8;QL=0;VER=1.4.0
 ```
 
 Note: after reset the drivers are disabled, so the first movement starts after the
@@ -92,5 +114,5 @@ Note: after reset the drivers are disabled, so the first movement starts after t
 
 ## Version
 
-- Simulator: 0.2.0
-- Target firmware: 1.3.x (v1.3.0+ recommended; compatible with 1.1.x)
+- Simulator: 0.3.0
+- Target firmware: 1.4.x (v1.4.0+ recommended; compatible with 1.1.x)

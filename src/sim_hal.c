@@ -7,9 +7,11 @@ GPIO_TypeDef sim_gpioe = { 1 };
 
 TIM_TypeDef sim_tim1_instance = { 1 };
 TIM_TypeDef sim_tim2_instance = { 2 };
+TIM_TypeDef sim_tim3_instance = { 3 };
 
 TIM_HandleTypeDef htim1 = { &sim_tim1_instance };
 TIM_HandleTypeDef htim2 = { &sim_tim2_instance };
+TIM_HandleTypeDef htim3 = { &sim_tim3_instance };
 
 sim_hal_state_t sim_hal;
 
@@ -17,8 +19,12 @@ void sim_hal_reset(void)
 {
     memset(&sim_hal, 0, sizeof(sim_hal));
 
+    sim_hal.gpioe_in = 0xFFFFU; /* external pull-ups: active-low inputs idle high */
+    sim_hal.gpioa_in = 0xFFFFU;
+
     htim1.Instance = &sim_tim1_instance;
     htim2.Instance = &sim_tim2_instance;
+    htim3.Instance = &sim_tim3_instance;
 
     for (int i = 0; i < SIM_GPIO_PIN_COUNT; i++)
     {
@@ -147,6 +153,49 @@ void HAL_GPIO_WritePin(GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin, GPIO_PinState Pin
     }
 }
 
+void sim_hal_set_input(GPIO_TypeDef *GPIOx, uint16_t pin, int level)
+{
+    uint32_t *in_reg = 0;
+
+    if (GPIOx == GPIOE)
+    {
+        in_reg = &sim_hal.gpioe_in;
+    }
+    else if (GPIOx == GPIOA)
+    {
+        in_reg = &sim_hal.gpioa_in;
+    }
+    else
+    {
+        return;
+    }
+
+    if (level != 0)
+    {
+        *in_reg |= pin;
+    }
+    else
+    {
+        *in_reg &= (uint32_t)~pin;
+    }
+}
+
+GPIO_PinState HAL_GPIO_ReadPin(GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin)
+{
+    uint32_t in_reg = 0U;
+
+    if (GPIOx == GPIOE)
+    {
+        in_reg = sim_hal.gpioe_in;
+    }
+    else if (GPIOx == GPIOA)
+    {
+        in_reg = sim_hal.gpioa_in;
+    }
+
+    return ((in_reg & GPIO_Pin) != 0U) ? GPIO_PIN_SET : GPIO_PIN_RESET;
+}
+
 void HAL_Delay(uint32_t Delay)
 {
     sim_hal.delay_calls++;
@@ -182,6 +231,29 @@ HAL_StatusTypeDef HAL_TIM_Base_Stop_IT(TIM_HandleTypeDef *htim)
     sim_hal.tim_stop_calls[idx]++;
 
     return HAL_OK;
+}
+
+HAL_StatusTypeDef HAL_TIM_PWM_Start(TIM_HandleTypeDef *htim, uint32_t Channel)
+{
+    (void)htim;
+    (void)Channel;
+    sim_hal.pwm_running = 1;
+    return HAL_OK;
+}
+
+HAL_StatusTypeDef HAL_TIM_PWM_Stop(TIM_HandleTypeDef *htim, uint32_t Channel)
+{
+    (void)htim;
+    (void)Channel;
+    sim_hal.pwm_running = 0;
+    return HAL_OK;
+}
+
+void sim_hal_set_compare(TIM_HandleTypeDef *htim, uint32_t channel, uint32_t value)
+{
+    (void)htim;
+    (void)channel;
+    sim_hal.pwm_compare = value;
 }
 
 void HAL_TIM_IRQHandler(TIM_HandleTypeDef *htim)
