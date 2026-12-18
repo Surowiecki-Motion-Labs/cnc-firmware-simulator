@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(cnc_firmware_simulator VERSION 0.4.0 LANGUAGES C)
+project(cnc_firmware_simulator VERSION 0.4.1 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -8,7 +8,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 enable_testing()
 
 # --- Locate the firmware sources ---------------------------------------------
-set(FIRMWARE_DIR "" CACHE PATH "Path to stm32h755-cnc-firmware checkout (v1.6.0 recommended)")
+set(FIRMWARE_DIR "" CACHE PATH "Path to stm32h755-cnc-firmware checkout (v1.6.1 recommended)")
 
 if(NOT FIRMWARE_DIR)
     get_filename_component(_sibling "${CMAKE_CURRENT_SOURCE_DIR}/../stm32h755-cnc-firmware" ABSOLUTE)
