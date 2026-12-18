@@ -62,7 +62,7 @@ Test suites (CTest):
 | `test_sim_safety` | virtual E-stop / driver ALARM / limit switches: motion stop + ENA off + latched fault + program ERROR, STOP recovery, continuous motion away from an active limit, E-stop aborting physical homing |
 | `test_sim_arcs` | G2/G3 quarter and full circles: exact final positions, pulse counts, STEP pulse widths, manual GC arc and invalid-arc error responses |
 | `test_sim_scurve` | jerk-limited S-curve profile: smooth step-period ramp (continuity, cruise, deceleration), exact move time, pulse widths, and >=100 lines/s throughput with short buffered segments |
-| `test_sim_stress` | heavy integration scenarios: mixed G90/G91 arcs, streaming refill while RUNNING (arcs validated against queued state, multi-chunk 121-line arc program), trailing modal line waits for motion completion, pause/resume/stop at any arc phase and from PAUSED, E-stop/ALARM mid-arc recovery, feed override during arcs, long linear refill program with exact edges, deterministic random absolute moves, spindle sequencing, parser/USB fuzzing |
+| `test_sim_stress` | heavy integration scenarios: mixed G90/G91 arcs, streaming refill while RUNNING (arcs validated against queued state, multi-chunk 121-line arc program), trailing modal line waits for motion completion (incl. appended line while running), pause/resume/stop at any arc phase and from PAUSED, E-stop/ALARM mid-arc recovery, feed override during arcs, large 30 mm quarter arc, full circle with only I, G28 homing followed by incremental moves, long linear refill program with exact edges, deterministic random absolute moves, spindle sequencing, parser/USB fuzzing |
 
 ## Virtual spindle outputs (firmware #13)
 
