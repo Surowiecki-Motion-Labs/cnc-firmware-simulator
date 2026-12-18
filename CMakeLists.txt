@@ -106,6 +106,7 @@ endif()
 # --- CLI -----------------------------------------------------------------------
 add_executable(cnc-sim cli/main.c)
 target_link_libraries(cnc-sim PRIVATE cnc_sim)
+target_compile_definitions(cnc-sim PRIVATE CNC_SIM_VERSION="${PROJECT_VERSION}")
 if(WIN32)
     target_link_libraries(cnc-sim PRIVATE ws2_32)
 endif()
@@ -119,3 +120,10 @@ foreach(test_name test_sim_protocol test_sim_motion test_sim_control test_sim_th
     endif()
     add_test(NAME ${test_name} COMMAND ${test_name})
 endforeach()
+
+add_test(NAME test_cli_version COMMAND cnc-sim --version)
+set_tests_properties(test_cli_version PROPERTIES
+    PASS_REGULAR_EXPRESSION "cnc-sim ${PROJECT_VERSION}")
+add_test(NAME test_cli_help COMMAND cnc-sim --help)
+set_tests_properties(test_cli_help PROPERTIES
+    PASS_REGULAR_EXPRESSION "cnc-sim ${PROJECT_VERSION}")

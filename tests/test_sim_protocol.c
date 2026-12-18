@@ -21,7 +21,7 @@ static void version_command(void)
 {
     char expected[64];
 
-    /* the simulator targets firmware 1.x (tested with 1.1.x and 1.3.x) */
+    /* the simulator targets firmware 1.x (tested with 1.6.1) */
     CHECK(strncmp(FW_VERSION_STRING, "1.", 2) == 0);
 
     sim_reset();

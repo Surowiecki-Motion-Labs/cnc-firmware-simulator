@@ -35,7 +35,7 @@ TIM1/TIM2 interrupts are dispatched as events in the same virtual timeline.
 
 - CMake >= 3.16, C11 compiler (GCC/Clang/MSVC).
 - Checkout of [stm32h755-cnc-firmware](https://github.com/Surowiecki-Motion-Labs/stm32h755-cnc-firmware)
-  **1.4.x** (recommended; also builds against 1.1.x — includes fix #26 from PR #27).
+  **1.6.x** (recommended; requires 1.6.x for G2/G3 arcs and the S-curve planner).
   The build looks for the firmware in this order:
   1. `-DFIRMWARE_DIR=<path>`,
   2. sibling directory `../stm32h755-cnc-firmware`,
@@ -62,7 +62,7 @@ Test suites (CTest):
 | `test_sim_safety` | virtual E-stop / driver ALARM / limit switches: motion stop + ENA off + latched fault + program ERROR, STOP recovery, continuous motion away from an active limit, E-stop aborting physical homing |
 | `test_sim_arcs` | G2/G3 quarter and full circles: exact final positions, pulse counts, STEP pulse widths, manual GC arc and invalid-arc error responses |
 | `test_sim_scurve` | jerk-limited S-curve profile: smooth step-period ramp (continuity, cruise, deceleration), exact move time, pulse widths, and >=100 lines/s throughput with short buffered segments |
-| `test_sim_stress` | heavy integration scenarios: mixed G90/G91 arcs, streaming refill while RUNNING (arcs validated against queued state), pause/resume/stop at any arc phase, fault mid-arc recovery, feed override during arcs, long linear refill program with exact edges, deterministic random absolute moves, spindle sequencing, parser/USB fuzzing |
+| `test_sim_stress` | heavy integration scenarios: mixed G90/G91 arcs, streaming refill while RUNNING (arcs validated against queued state, multi-chunk 121-line arc program), trailing modal line waits for motion completion, pause/resume/stop at any arc phase and from PAUSED, E-stop/ALARM mid-arc recovery, feed override during arcs, long linear refill program with exact edges, deterministic random absolute moves, spindle sequencing, parser/USB fuzzing |
 
 ## Virtual spindle outputs (firmware #13)
 
