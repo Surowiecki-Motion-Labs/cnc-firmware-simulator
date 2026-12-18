@@ -60,6 +60,7 @@ Test suites (CTest):
 | `test_sim_planner` | trapezoidal speed profile (F12000 ramp: slow start/end, fast cruise), mid-move `FOVR:50`, corner program exact positions, STEP period metrics |
 | `test_sim_inputs` | virtual GPIO inputs (`HAL_GPIO_ReadPin`), pull-up defaults, injection API, input/output separation |
 | `test_sim_safety` | virtual E-stop / driver ALARM / limit switches: motion stop + ENA off + latched fault + program ERROR, STOP recovery, continuous motion away from an active limit, E-stop aborting physical homing |
+| `test_sim_arcs` | G2/G3 quarter and full circles: exact final positions, pulse counts, STEP pulse widths, manual GC arc and invalid-arc error responses |
 
 ## Virtual spindle outputs (firmware #13)
 
