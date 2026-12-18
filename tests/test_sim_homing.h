@@ -17,9 +17,13 @@ static inline sim_fault_t sim_limit_fault_for_axis(int axis)
 }
 
 /*
- * Drives physical homing for X, Y, Z: after the seek motion starts on an axis,
- * asserts its virtual limit switch, waits for the back-off motion, releases
- * the switch and waits for the axis homed flag. Returns 1 on success.
+ * Drives two-stage physical homing for X, Y, Z:
+ *   1. fast seek -> assert limit switch
+ *   2. back-off -> position > 20, release switch
+ *   3. slow re-seek -> position reaches the switch (~0), assert switch again
+ *   4. final back-off -> position > 10, release switch
+ *   5. wait until the axis homed flag is set
+ * Returns 1 on success.
  */
 static inline int sim_run_physical_homing(void)
 {
@@ -39,8 +43,10 @@ static inline int sim_run_physical_homing(void)
             return 0;
         }
 
+        /* 1. fast seek hits the limit switch */
         sim_set_fault(sim_limit_fault_for_axis(axis), 1);
 
+        /* 2. first back-off (coarse) leaves the switch: position > 20 */
         int backed_off = 0;
         for (guard = 0; guard < 3000; guard++)
         {
@@ -55,9 +61,43 @@ static inline int sim_run_physical_homing(void)
         {
             return 0;
         }
-
         sim_set_fault(sim_limit_fault_for_axis(axis), 0);
 
+        /* 3. slow re-seek approaches the switch again (position <= 2) */
+        int slow_hit = 0;
+        for (guard = 0; guard < 3000; guard++)
+        {
+            sim_advance_us(1000);
+            if (sim_get_status(&st) && st.position_steps[axis] <= 2)
+            {
+                slow_hit = 1;
+                break;
+            }
+        }
+        if (!slow_hit)
+        {
+            return 0;
+        }
+        sim_set_fault(sim_limit_fault_for_axis(axis), 1);
+
+        /* 4. final back-off moves away from the switch: position > 10 */
+        int final_backed_off = 0;
+        for (guard = 0; guard < 3000; guard++)
+        {
+            sim_advance_us(1000);
+            if (sim_get_status(&st) && st.position_steps[axis] > 10)
+            {
+                final_backed_off = 1;
+                break;
+            }
+        }
+        if (!final_backed_off)
+        {
+            return 0;
+        }
+        sim_set_fault(sim_limit_fault_for_axis(axis), 0);
+
+        /* 5. axis homed */
         int homed = 0;
         for (guard = 0; guard < 3000; guard++)
         {

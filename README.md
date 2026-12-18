@@ -79,7 +79,12 @@ sim_set_fault(SIM_FAULT_ALARM_Y, 1);    /* CL57Y driver alarm */
 sim_set_fault(SIM_FAULT_LIMIT_X, 1);    /* X limit/home switch */
 ```
 
-Physical homing (`GC:G28;` / `ADD:G28; RUN;`) seeks the negative direction until the virtual limit switch is asserted, stops, backs off 0.25 mm and marks the axis homed. Faults are latched in CM4; release the input and send `STOP;` to reset them.
+Physical homing (`GC:G28;` / `ADD:G28; RUN;`) is two-stage: fast seek (10 mm/s) to the
+virtual limit switch, coarse back-off 0.25 mm, slow re-seek (1.25 mm/s), final back-off
+0.05 mm, then the axis is marked homed. Inputs are debounced (3 samples); short glitches
+are ignored. Faults are latched in CM4 and reported in `RTSTATUS` as `FLT=<mask>`
+(bit0 E-stop, bit1..3 ALARM X/Y/Z, bit4..6 LIMIT X/Y/Z, bit7 homing); release the input
+(let debounce settle) and send `STOP;` to reset them.
 
 ## CLI (`cnc-sim`)
 
