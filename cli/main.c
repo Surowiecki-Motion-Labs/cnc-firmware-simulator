@@ -6,7 +6,7 @@
 
 static void print_usage(void)
 {
-    printf("cnc-sim - host simulator for the STM32H755 CNC firmware (v1.1.x)\n"
+    printf("cnc-sim - host simulator for the STM32H755 CNC firmware (v1.3.x)\n"
            "\n"
            "Usage: cnc-sim [--script FILE]\n"
            "\n"
@@ -101,7 +101,7 @@ int main(int argc, char *argv[])
         }
         if (strcmp(argv[i], "--version") == 0)
         {
-            printf("cnc-sim 0.1.0\n");
+            printf("cnc-sim 0.2.0\n");
             return 0;
         }
         if (strcmp(argv[i], "--script") == 0 && i + 1 < argc)
