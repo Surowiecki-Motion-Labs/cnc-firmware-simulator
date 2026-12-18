@@ -73,6 +73,11 @@ static void sim_trace_pin(sim_pin_trace_t *trace, int new_level, uint64_t now_us
             {
                 trace->max_period_us = period;
             }
+            if (trace->period_log_count < SIM_PIN_PERIOD_LOG_LEN)
+            {
+                trace->period_log[trace->period_log_count++] =
+                    (period <= (uint64_t)UINT32_MAX) ? (uint32_t)period : UINT32_MAX;
+            }
             trace->period_samples++;
         }
 

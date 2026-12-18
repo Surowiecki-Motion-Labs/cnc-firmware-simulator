@@ -57,9 +57,11 @@ Test suites (CTest):
 | `test_sim_motion` | `G1` timing & 12800 steps / 10 mm at F600, 10 µs STEP pulse width (also the final pulse), `G0` XY interpolation (Bresenham), `G91` negative move, `FOVR` 50 %/150 % duration scaling, enable idle timeout |
 | `test_sim_control` | `GC:G28;` homed flags, `ADD:G28; RUN;` program completion, spindle `M3/M4/M5` + `SOVR`, `PAUSE`/`RESUME`/`STOP` during motion |
 | `test_sim_throughput` | steady-state streaming throughput (`>=100` lines/s targets after firmware #29/#30/#31), no lost pulses, STEP pulse widths, USBD TX-busy response burst |
-| `test_sim_planner` | trapezoidal speed profile (F12000 ramp: slow start/end, fast cruise), mid-move `FOVR:50`, corner program exact positions, STEP period metrics |
+| `test_sim_planner` | S-curve speed profile (F12000 ramp: slow start/end, fast cruise), mid-move `FOVR:50`, corner program exact positions, STEP period metrics |
 | `test_sim_inputs` | virtual GPIO inputs (`HAL_GPIO_ReadPin`), pull-up defaults, injection API, input/output separation |
 | `test_sim_safety` | virtual E-stop / driver ALARM / limit switches: motion stop + ENA off + latched fault + program ERROR, STOP recovery, continuous motion away from an active limit, E-stop aborting physical homing |
+| `test_sim_arcs` | G2/G3 quarter and full circles: exact final positions, pulse counts, STEP pulse widths, manual GC arc and invalid-arc error responses |
+| `test_sim_scurve` | jerk-limited S-curve profile: smooth step-period ramp (continuity, cruise, deceleration), exact move time, pulse widths, and >=100 lines/s throughput with short buffered segments |
 
 ## Virtual spindle outputs (firmware #13)
 
@@ -79,7 +81,12 @@ sim_set_fault(SIM_FAULT_ALARM_Y, 1);    /* CL57Y driver alarm */
 sim_set_fault(SIM_FAULT_LIMIT_X, 1);    /* X limit/home switch */
 ```
 
-Physical homing (`GC:G28;` / `ADD:G28; RUN;`) seeks the negative direction until the virtual limit switch is asserted, stops, backs off 0.25 mm and marks the axis homed. Faults are latched in CM4; release the input and send `STOP;` to reset them.
+Physical homing (`GC:G28;` / `ADD:G28; RUN;`) is two-stage: fast seek (10 mm/s) to the
+virtual limit switch, coarse back-off 0.25 mm, slow re-seek (1.25 mm/s), final back-off
+0.05 mm, then the axis is marked homed. Inputs are debounced (3 samples); short glitches
+are ignored. Faults are latched in CM4 and reported in `RTSTATUS` as `FLT=<mask>`
+(bit0 E-stop, bit1..3 ALARM X/Y/Z, bit4..6 LIMIT X/Y/Z, bit7 homing); release the input
+(let debounce settle) and send `STOP;` to reset them.
 
 ## CLI (`cnc-sim`)
 
@@ -92,6 +99,14 @@ stdin (or `--script FILE`):
 - `@status` prints simulated hardware state (positions, step pulse counts, ENA, pulse width),
 - `@reset` resets the simulated machine.
 
+### TCP bridge mode (HMI integration)
+
+`cnc-sim --tcp 5555` starts a TCP server on `tcp://127.0.0.1:5555` with the same
+line-based protocol (commands, `@advance`, `@status`, `@reset`). The HMI can connect
+to `tcp://127.0.0.1:5555` through its simulator bridge; when the client disconnects the
+simulator keeps the machine state and accepts the next client, so HMI reconnect and
+`STATUS`/`RTSTATUS` resynchronisation can be tested end-to-end without hardware.
+
 Example:
 
 ```text
@@ -102,11 +117,11 @@ OK:RUN
 > @advance 600
 [sim] advanced 600 ms (t=602000 us)
 > RTSTATUS;
-RTSTATUS:X=...;XU=1255;...;BUSY=1;...;SPWM=300;SENA=1;QF=7;QL=1;VER=1.4.0
+RTSTATUS:X=...;XU=1255;...;BUSY=1;...;SPWM=300;SENA=1;QF=7;QL=1;VER=1.6.0
 > @advance 1000
 [sim] advanced 1000 ms (t=1602000 us)
 > RTSTATUS;
-RTSTATUS:X=12800;...;XU=10000;...;BUSY=0;...;QF=8;QL=0;VER=1.4.0
+RTSTATUS:X=12800;...;XU=10000;...;BUSY=0;...;QF=8;QL=0;VER=1.6.0
 ```
 
 Note: after reset the drivers are disabled, so the first movement starts after the
@@ -114,5 +129,5 @@ Note: after reset the drivers are disabled, so the first movement starts after t
 
 ## Version
 
-- Simulator: 0.3.0
-- Target firmware: 1.4.x (v1.4.0+ recommended; compatible with 1.1.x)
+- Simulator: 0.4.0
+- Target firmware: 1.6.x (v1.6.0+ recommended; includes G2/G3 arcs and the S-curve planner)
