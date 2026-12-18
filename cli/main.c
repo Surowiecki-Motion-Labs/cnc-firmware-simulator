@@ -5,6 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef CNC_SIM_VERSION
+#define CNC_SIM_VERSION "0.0.0"
+#endif
+
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -99,7 +103,7 @@ static void output_printf(sim_output_t *out, const char *fmt, ...)
 static void print_usage(sim_output_t *out)
 {
     output_printf(out,
-           "cnc-sim - host simulator for the STM32H755 CNC firmware (v1.4.x)\n"
+           "cnc-sim " CNC_SIM_VERSION " - host simulator for the STM32H755 CNC firmware (firmware 1.x)\n"
            "\n"
            "Usage: cnc-sim [--script FILE] [--tcp PORT]\n"
            "\n"
@@ -398,7 +402,7 @@ int main(int argc, char *argv[])
         }
         if (strcmp(argv[i], "--version") == 0)
         {
-            printf("cnc-sim 0.3.0\n");
+            printf("cnc-sim %s\n", CNC_SIM_VERSION);
             return 0;
         }
         if (strcmp(argv[i], "--script") == 0 && i + 1 < argc)
