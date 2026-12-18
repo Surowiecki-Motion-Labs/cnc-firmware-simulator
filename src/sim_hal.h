@@ -49,6 +49,11 @@ typedef struct
     uint32_t gpioa_out;
     uint32_t gpioe_in;  /* injected input levels (default: pull-up high) */
     uint32_t gpioa_in;
+
+    /* TIM3 spindle PWM model (channel 1) */
+    int pwm_running;
+    uint32_t pwm_compare;
+
     sim_pin_trace_t gpioe_trace[SIM_GPIO_PIN_COUNT];
     sim_pin_trace_t gpioa_trace[SIM_GPIO_PIN_COUNT];
 } sim_hal_state_t;

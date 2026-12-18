@@ -61,6 +61,14 @@ Test suites (CTest):
 | `test_sim_inputs` | virtual GPIO inputs (`HAL_GPIO_ReadPin`), pull-up defaults, injection API, input/output separation |
 | `test_sim_safety` | virtual E-stop / driver ALARM / limit switches: motion stop + ENA off + latched fault + program ERROR, STOP recovery, continuous motion away from an active limit, E-stop aborting physical homing |
 
+## Virtual spindle outputs (firmware #13)
+
+TIM3_CH1 PWM is modelled in the HAL stub (`sim_hal.pwm_compare`, `pwm_running`);
+`sim_spindle_pwm_compare()`, `sim_spindle_pwm_running()`, `sim_spindle_dir_level()`
+(PE14) and `sim_spindle_ena_active()` (PE15) expose the hardware outputs. `RTSTATUS`
+reports `SPWM` (duty permille 0..1000) and `SENA` (relay output state); `test_sim_control`
+checks M3/M4/M5 + `SOVR` and `test_sim_safety` checks that E-stop switches the spindle off.
+
 ## Virtual safety inputs (firmware #12)
 
 The simulator maps semantic fault inputs to the firmware safety pins:

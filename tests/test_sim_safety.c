@@ -17,6 +17,8 @@ static void estop_during_motion_stops_axes_and_latches(void)
 
     sim_reset();
     CHECK_EQ(sim_get_fault(SIM_FAULT_ESTOP), 0);
+    CHECK_STR_EQ(sim_cmd("GC:M3 S6000;"), "OK:GC [M3 S6000;]\r\n");
+    CHECK_EQ(sim_spindle_ena_active(), 1);
     CHECK_STR_EQ(sim_cmd("ADD:G1 X10000 F600;"), "OK:ADD [G1 X10000 F600;]\r\n");
     CHECK_STR_EQ(sim_cmd("RUN;"), "OK:RUN\r\n");
 
@@ -36,6 +38,9 @@ static void estop_during_motion_stops_axes_and_latches(void)
     CHECK_EQ(st.alarm, 0);
     CHECK_EQ(st.busy, 0);
     CHECK_EQ(sim_ena_active(), 0);
+    CHECK_EQ(sim_spindle_ena_active(), 0);
+    CHECK_EQ(sim_spindle_pwm_compare(), 0U);
+    CHECK(strstr(sim_cmd("RTSTATUS;"), "SPON=0;SBRPM=6000;SERPM=0;SOVR=100;SDIR=1;SPWM=0;SENA=0;") != 0);
     CHECK(strstr(sim_cmd("STATUS;"), "STATUS:ERROR") != 0);
 
     const int32_t frozen_steps = st.position_steps[AXIS_X];
