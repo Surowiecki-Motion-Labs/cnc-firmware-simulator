@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(cnc_firmware_simulator VERSION 0.4.0 LANGUAGES C)
+project(cnc_firmware_simulator VERSION 0.4.1 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -8,7 +8,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 enable_testing()
 
 # --- Locate the firmware sources ---------------------------------------------
-set(FIRMWARE_DIR "" CACHE PATH "Path to stm32h755-cnc-firmware checkout (v1.6.0 recommended)")
+set(FIRMWARE_DIR "" CACHE PATH "Path to stm32h755-cnc-firmware checkout (v1.6.1 recommended)")
 
 if(NOT FIRMWARE_DIR)
     get_filename_component(_sibling "${CMAKE_CURRENT_SOURCE_DIR}/../stm32h755-cnc-firmware" ABSOLUTE)
@@ -111,7 +111,7 @@ if(WIN32)
 endif()
 
 # --- Integration tests -----------------------------------------------------------
-foreach(test_name test_sim_protocol test_sim_motion test_sim_control test_sim_throughput test_sim_planner test_sim_inputs test_sim_safety test_sim_arcs test_sim_scurve)
+foreach(test_name test_sim_protocol test_sim_motion test_sim_control test_sim_throughput test_sim_planner test_sim_inputs test_sim_safety test_sim_arcs test_sim_scurve test_sim_stress)
     add_executable(${test_name} "tests/${test_name}.c")
     target_link_libraries(${test_name} PRIVATE cnc_sim)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
