@@ -58,6 +58,7 @@ add_library(fw_cm7 STATIC
     "${FW}/CM7/app/Src/app.c"
     "${FW}/CM7/gcode/Src/gcode_parser.c"
     "${FW}/CM7/motion_cmd/Src/motion_cmd_builder.c"
+    "${FW}/CM7/motion_cmd/Src/gcode_arc.c"
     "${FW}/CM7/machine_state/Src/machine_state.c"
     "${FW}/CM7/program_manager/Src/program_manager.c"
     "${FW}/CM7/ipc/Src/ipc_cm7.c"
@@ -69,6 +70,9 @@ add_library(fw_cm7 STATIC
 target_include_directories(fw_cm7 PUBLIC ${SIM_COMMON_INCS} "${FW}/CM7/app/Inc")
 target_compile_definitions(fw_cm7 PUBLIC IPC_MAILBOX_HOST_TEST)
 target_compile_definitions(fw_cm7 PRIVATE app_init=cm7_app_init app_run=cm7_app_run)
+if(UNIX)
+    target_link_libraries(fw_cm7 PUBLIC m)
+endif()
 
 # --- Real firmware CM4 logic ---------------------------------------------------
 add_library(fw_cm4 STATIC
@@ -107,7 +111,7 @@ if(WIN32)
 endif()
 
 # --- Integration tests -----------------------------------------------------------
-foreach(test_name test_sim_protocol test_sim_motion test_sim_control test_sim_throughput test_sim_planner test_sim_inputs test_sim_safety)
+foreach(test_name test_sim_protocol test_sim_motion test_sim_control test_sim_throughput test_sim_planner test_sim_inputs test_sim_safety test_sim_arcs)
     add_executable(${test_name} "tests/${test_name}.c")
     target_link_libraries(${test_name} PRIVATE cnc_sim)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
