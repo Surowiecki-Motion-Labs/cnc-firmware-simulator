@@ -118,11 +118,11 @@ OK:RUN
 > @advance 600
 [sim] advanced 600 ms (t=602000 us)
 > RTSTATUS;
-RTSTATUS:X=...;XU=1255;...;BUSY=1;...;SPWM=300;SENA=1;QF=7;QL=1;VER=1.6.3
+RTSTATUS:X=...;XU=1255;...;BUSY=1;...;SPWM=300;SENA=1;QF=7;QL=1;VER=1.6.4
 > @advance 1000
 [sim] advanced 1000 ms (t=1602000 us)
 > RTSTATUS;
-RTSTATUS:X=12800;...;XU=10000;...;BUSY=0;...;QF=8;QL=0;VER=1.6.3
+RTSTATUS:X=12800;...;XU=10000;...;BUSY=0;...;QF=8;QL=0;VER=1.6.4
 ```
 
 Note: after reset the drivers are disabled, so the first movement starts after the
@@ -130,5 +130,5 @@ Note: after reset the drivers are disabled, so the first movement starts after t
 
 ## Version
 
-- Simulator: 0.4.3
-- Target firmware: 1.6.x (v1.6.3+ recommended; includes G2/G3 arcs, S-curve planner, streaming/control IPC fixes, trailing-modal completion and G28 modal position fixes)
+- Simulator: 0.4.4
+- Target firmware: 1.6.x (v1.6.4+ recommended; includes G2/G3 arcs, S-curve planner, streaming/control IPC fixes, trailing-modal completion, G28 modal position and rejected-line state rollback fixes)
