@@ -24,6 +24,8 @@ void sim_hal_reset(void)
     {
         sim_hal.gpioe_trace[i].min_pulse_width_us = UINT64_MAX;
         sim_hal.gpioa_trace[i].min_pulse_width_us = UINT64_MAX;
+        sim_hal.gpioe_trace[i].min_period_us = UINT64_MAX;
+        sim_hal.gpioa_trace[i].min_period_us = UINT64_MAX;
     }
 }
 
@@ -48,6 +50,26 @@ static void sim_trace_pin(sim_pin_trace_t *trace, int new_level, uint64_t now_us
 
     if (new_level != 0)
     {
+        if (trace->rising_edges > 0U)
+        {
+            const uint64_t period = now_us - trace->last_rise_us;
+
+            trace->last_period_us = period;
+            if (trace->period_samples == 0U)
+            {
+                trace->first_period_us = period;
+            }
+            if (period < trace->min_period_us)
+            {
+                trace->min_period_us = period;
+            }
+            if (period > trace->max_period_us)
+            {
+                trace->max_period_us = period;
+            }
+            trace->period_samples++;
+        }
+
         trace->rising_edges++;
         if (trace->rising_edges == 1U)
         {

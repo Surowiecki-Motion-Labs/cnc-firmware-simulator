@@ -21,8 +21,8 @@ static void version_command(void)
 {
     char expected[64];
 
-    /* the simulator targets firmware 1.1.x (final STEP pulse fix included) */
-    CHECK(strncmp(FW_VERSION_STRING, "1.1.", 4) == 0);
+    /* the simulator targets firmware 1.x (tested with 1.1.x and 1.3.x) */
+    CHECK(strncmp(FW_VERSION_STRING, "1.", 2) == 0);
 
     sim_reset();
     make_expected(expected, sizeof(expected), "VER:%s\r\n");

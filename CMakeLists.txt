@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(cnc_firmware_simulator VERSION 0.1.0 LANGUAGES C)
+project(cnc_firmware_simulator VERSION 0.2.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -8,7 +8,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 enable_testing()
 
 # --- Locate the firmware sources ---------------------------------------------
-set(FIRMWARE_DIR "" CACHE PATH "Path to stm32h755-cnc-firmware checkout (v1.1.0)")
+set(FIRMWARE_DIR "" CACHE PATH "Path to stm32h755-cnc-firmware checkout (v1.3.0 recommended)")
 
 if(NOT FIRMWARE_DIR)
     get_filename_component(_sibling "${CMAKE_CURRENT_SOURCE_DIR}/../stm32h755-cnc-firmware" ABSOLUTE)
@@ -63,6 +63,7 @@ add_library(fw_cm7 STATIC
     "${FW}/CM7/ipc/Src/ipc_cm7.c"
     "${FW}/CM7/logger/Src/logger.c"
     "${FW}/CM7/USB_DEVICE/App/usb_rx.c"
+    "${FW}/CM7/USB_DEVICE/App/usb_tx.c"
     "${FW}/CM7/USB_DEVICE/App/usbd_cdc_if.c"
 )
 target_include_directories(fw_cm7 PUBLIC ${SIM_COMMON_INCS} "${FW}/CM7/app/Inc")
@@ -74,6 +75,7 @@ add_library(fw_cm4 STATIC
     "${FW}/CM4/app/Src/app.c"
     "${FW}/CM4/motion/Src/stepgen.c"
     "${FW}/CM4/motion/Src/motion_exec.c"
+    "${FW}/CM4/motion/Src/motion_planner.c"
     "${FW}/CM4/axis/Src/axis.c"
     "${FW}/CM4/homing/Src/homing.c"
     "${FW}/CM4/safety/Src/safety.c"
@@ -102,7 +104,7 @@ add_executable(cnc-sim cli/main.c)
 target_link_libraries(cnc-sim PRIVATE cnc_sim)
 
 # --- Integration tests -----------------------------------------------------------
-foreach(test_name test_sim_protocol test_sim_motion test_sim_control)
+foreach(test_name test_sim_protocol test_sim_motion test_sim_control test_sim_throughput test_sim_planner)
     add_executable(${test_name} "tests/${test_name}.c")
     target_link_libraries(${test_name} PRIVATE cnc_sim)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")

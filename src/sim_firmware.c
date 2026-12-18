@@ -170,6 +170,7 @@ void sim_advance_us(uint64_t duration_us)
         if (sim_hal.tim_running[1] && sim_hal.tim_next_event_us[1] < next) { next = sim_hal.tim_next_event_us[1]; }
 
         sim_hal.now_us = next;
+        sim_usbd_poll(sim_hal.now_us);
 
         if (sim_hal.tim_running[0] && sim_hal.tim_next_event_us[0] <= sim_hal.now_us)
         {
@@ -274,10 +275,50 @@ uint64_t sim_step_max_pulse_width_us(int axis)
     return (pin < 0) ? 0U : sim_hal.gpioe_trace[pin].max_pulse_width_us;
 }
 
+uint64_t sim_step_first_period_us(int axis)
+{
+    const int pin = sim_step_pin(axis);
+    return (pin < 0) ? 0U : sim_hal.gpioe_trace[pin].first_period_us;
+}
+
+uint64_t sim_step_last_period_us(int axis)
+{
+    const int pin = sim_step_pin(axis);
+    return (pin < 0) ? 0U : sim_hal.gpioe_trace[pin].last_period_us;
+}
+
+uint64_t sim_step_min_period_us(int axis)
+{
+    const int pin = sim_step_pin(axis);
+    return (pin < 0) ? 0U : sim_hal.gpioe_trace[pin].min_period_us;
+}
+
+uint64_t sim_step_max_period_us(int axis)
+{
+    const int pin = sim_step_pin(axis);
+    return (pin < 0) ? 0U : sim_hal.gpioe_trace[pin].max_period_us;
+}
+
 int sim_dir_level(int axis)
 {
     const int pin = sim_dir_pin(axis);
     return (pin < 0) ? 0 : sim_hal.gpioe_trace[pin].level;
+}
+
+void sim_step_trace_reset(int axis)
+{
+    const int pin = sim_step_pin(axis);
+
+    if (pin < 0)
+    {
+        return;
+    }
+
+    const int level = sim_hal.gpioe_trace[pin].level;
+    memset(&sim_hal.gpioe_trace[pin], 0, sizeof(sim_hal.gpioe_trace[pin]));
+    sim_hal.gpioe_trace[pin].level = level;
+    sim_hal.gpioe_trace[pin].min_pulse_width_us = UINT64_MAX;
+    sim_hal.gpioe_trace[pin].min_period_us = UINT64_MAX;
 }
 
 int sim_ena_active(void)
