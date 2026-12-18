@@ -107,7 +107,7 @@ if(WIN32)
 endif()
 
 # --- Integration tests -----------------------------------------------------------
-foreach(test_name test_sim_protocol test_sim_motion test_sim_control test_sim_throughput test_sim_planner test_sim_inputs test_sim_safety)
+foreach(test_name test_sim_protocol test_sim_motion test_sim_control test_sim_throughput test_sim_planner test_sim_inputs test_sim_safety test_sim_arcs)
     add_executable(${test_name} "tests/${test_name}.c")
     target_link_libraries(${test_name} PRIVATE cnc_sim)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
