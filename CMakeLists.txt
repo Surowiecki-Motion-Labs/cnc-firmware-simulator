@@ -102,6 +102,9 @@ endif()
 # --- CLI -----------------------------------------------------------------------
 add_executable(cnc-sim cli/main.c)
 target_link_libraries(cnc-sim PRIVATE cnc_sim)
+if(WIN32)
+    target_link_libraries(cnc-sim PRIVATE ws2_32)
+endif()
 
 # --- Integration tests -----------------------------------------------------------
 foreach(test_name test_sim_protocol test_sim_motion test_sim_control test_sim_throughput test_sim_planner test_sim_inputs test_sim_safety)
