@@ -366,6 +366,26 @@ void sim_step_trace_reset(int axis)
     sim_hal.gpioe_trace[pin].min_period_us = UINT64_MAX;
 }
 
+int sim_spindle_dir_level(void)
+{
+    return (sim_hal.gpioe_out & (1UL << 14)) ? 1 : 0; /* PE14 DIR: high = CW */
+}
+
+int sim_spindle_ena_active(void)
+{
+    return (sim_hal.gpioe_out & (1UL << 15)) ? 1 : 0; /* PE15 relay active high */
+}
+
+uint32_t sim_spindle_pwm_compare(void)
+{
+    return sim_hal.pwm_compare;
+}
+
+int sim_spindle_pwm_running(void)
+{
+    return sim_hal.pwm_running;
+}
+
 int sim_ena_active(void)
 {
     /* ENA is active-low (PE7 low = drivers enabled) */

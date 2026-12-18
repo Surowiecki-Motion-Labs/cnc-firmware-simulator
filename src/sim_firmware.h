@@ -49,6 +49,11 @@ uint64_t sim_step_min_period_us(int axis);
 uint64_t sim_step_max_period_us(int axis);
 int sim_dir_level(int axis);
 int sim_ena_active(void);
+/* Spindle hardware outputs: TIM3 PWM compare, DIR (PE14), relay ENA (PE15). */
+int sim_spindle_dir_level(void);
+int sim_spindle_ena_active(void);
+uint32_t sim_spindle_pwm_compare(void);
+int sim_spindle_pwm_running(void);
 uint64_t sim_now_us(void);
 
 /* Reset STEP/DIR trace statistics for one axis (keeps current pin levels). */
