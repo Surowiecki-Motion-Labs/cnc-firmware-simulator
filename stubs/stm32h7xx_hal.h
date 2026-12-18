@@ -60,13 +60,17 @@ extern GPIO_TypeDef sim_gpioe;
 #define GPIOA (&sim_gpioa)
 #define GPIOE (&sim_gpioe)
 
+#define GPIO_MODE_INPUT           0U
 #define GPIO_MODE_OUTPUT_PP       1U
 #define GPIO_NOPULL               0U
+#define GPIO_PULLUP               1U
+#define GPIO_PULLDOWN             2U
 #define GPIO_SPEED_FREQ_LOW       0U
 #define GPIO_SPEED_FREQ_VERY_HIGH 3U
 
 void HAL_GPIO_Init(GPIO_TypeDef *GPIOx, GPIO_InitTypeDef *GPIO_Init);
 void HAL_GPIO_WritePin(GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin, GPIO_PinState PinState);
+GPIO_PinState HAL_GPIO_ReadPin(GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin);
 void HAL_Delay(uint32_t Delay);
 uint32_t HAL_GetTick(void);
 void HAL_IncTick(void);
