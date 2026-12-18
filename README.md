@@ -57,10 +57,11 @@ Test suites (CTest):
 | `test_sim_motion` | `G1` timing & 12800 steps / 10 mm at F600, 10 µs STEP pulse width (also the final pulse), `G0` XY interpolation (Bresenham), `G91` negative move, `FOVR` 50 %/150 % duration scaling, enable idle timeout |
 | `test_sim_control` | `GC:G28;` homed flags, `ADD:G28; RUN;` program completion, spindle `M3/M4/M5` + `SOVR`, `PAUSE`/`RESUME`/`STOP` during motion |
 | `test_sim_throughput` | steady-state streaming throughput (`>=100` lines/s targets after firmware #29/#30/#31), no lost pulses, STEP pulse widths, USBD TX-busy response burst |
-| `test_sim_planner` | trapezoidal speed profile (F12000 ramp: slow start/end, fast cruise), mid-move `FOVR:50`, corner program exact positions, STEP period metrics |
+| `test_sim_planner` | S-curve speed profile (F12000 ramp: slow start/end, fast cruise), mid-move `FOVR:50`, corner program exact positions, STEP period metrics |
 | `test_sim_inputs` | virtual GPIO inputs (`HAL_GPIO_ReadPin`), pull-up defaults, injection API, input/output separation |
 | `test_sim_safety` | virtual E-stop / driver ALARM / limit switches: motion stop + ENA off + latched fault + program ERROR, STOP recovery, continuous motion away from an active limit, E-stop aborting physical homing |
 | `test_sim_arcs` | G2/G3 quarter and full circles: exact final positions, pulse counts, STEP pulse widths, manual GC arc and invalid-arc error responses |
+| `test_sim_scurve` | jerk-limited S-curve profile: smooth step-period ramp (continuity, cruise, deceleration), exact move time, pulse widths, and >=100 lines/s throughput with short buffered segments |
 
 ## Virtual spindle outputs (firmware #13)
 
