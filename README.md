@@ -107,6 +107,10 @@ line-based protocol (commands, `@advance`, `@status`, `@reset`). The HMI can con
 to `tcp://127.0.0.1:5555` through its simulator bridge; when the client disconnects the
 simulator keeps the machine state and accepts the next client, so HMI reconnect and
 `STATUS`/`RTSTATUS` resynchronisation can be tested end-to-end without hardware.
+While a client is connected the virtual clock also advances with wall-clock time
+(5 ms poll slices, plus 2 ms per command), so HMI moves and program progress run in
+real time; `@advance` still works for deterministic jumps. Script/stdin mode remains
+command-driven (2 ms per protocol command and explicit `@advance`).
 
 Example:
 
@@ -130,5 +134,5 @@ Note: after reset the drivers are disabled, so the first movement starts after t
 
 ## Version
 
-- Simulator: 0.4.4
+- Simulator: 0.4.5
 - Target firmware: 1.6.x (v1.6.4+ recommended; includes G2/G3 arcs, S-curve planner, streaming/control IPC fixes, trailing-modal completion, G28 modal position and rejected-line state rollback fixes)

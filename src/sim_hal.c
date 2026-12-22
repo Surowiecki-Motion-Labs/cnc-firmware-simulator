@@ -90,19 +90,24 @@ static void sim_trace_pin(sim_pin_trace_t *trace, int new_level, uint64_t now_us
     }
     else
     {
-        const uint64_t width = now_us - trace->last_rise_us;
-
         trace->falling_edges++;
-        trace->last_pulse_width_us = width;
-        if (width < trace->min_pulse_width_us)
+        if (trace->rising_edges > 0U)
         {
-            trace->min_pulse_width_us = width;
+            /* ignore the tail of a pulse whose rising edge was before a
+               trace reset (the pin was high when the trace restarted) */
+            const uint64_t width = now_us - trace->last_rise_us;
+
+            trace->last_pulse_width_us = width;
+            if (width < trace->min_pulse_width_us)
+            {
+                trace->min_pulse_width_us = width;
+            }
+            if (width > trace->max_pulse_width_us)
+            {
+                trace->max_pulse_width_us = width;
+            }
+            trace->pulse_width_samples++;
         }
-        if (width > trace->max_pulse_width_us)
-        {
-            trace->max_pulse_width_us = width;
-        }
-        trace->pulse_width_samples++;
     }
 
     trace->level = new_level;
