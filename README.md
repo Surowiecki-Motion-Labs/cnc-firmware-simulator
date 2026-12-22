@@ -134,5 +134,5 @@ Note: after reset the drivers are disabled, so the first movement starts after t
 
 ## Version
 
-- Simulator: 0.4.4
+- Simulator: 0.4.5
 - Target firmware: 1.6.x (v1.6.4+ recommended; includes G2/G3 arcs, S-curve planner, streaming/control IPC fixes, trailing-modal completion, G28 modal position and rejected-line state rollback fixes)
