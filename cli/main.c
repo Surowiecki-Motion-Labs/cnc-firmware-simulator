@@ -12,6 +12,7 @@
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <windows.h>
 typedef SOCKET sim_socket_t;
 #define SIM_INVALID_SOCKET INVALID_SOCKET
 #define sim_close_socket closesocket
@@ -24,10 +25,16 @@ static void sim_socket_cleanup(void)
 {
     WSACleanup();
 }
+static uint64_t sim_wall_ms(void)
+{
+    return (uint64_t)GetTickCount64();
+}
 #else
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <sys/select.h>
 #include <sys/socket.h>
+#include <time.h>
 #include <unistd.h>
 typedef int sim_socket_t;
 #define SIM_INVALID_SOCKET (-1)
@@ -38,6 +45,15 @@ static int sim_socket_init(void)
 }
 static void sim_socket_cleanup(void)
 {
+}
+static uint64_t sim_wall_ms(void)
+{
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
+    {
+        return 0U;
+    }
+    return (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)(ts.tv_nsec / 1000000L);
 }
 #endif
 
@@ -249,7 +265,41 @@ typedef struct
     int eof;
 } line_reader_t;
 
-static int reader_next_line(line_reader_t *reader, char *line, size_t cap)
+static int sim_socket_readable(sim_socket_t fd, int timeout_ms)
+{
+    fd_set set;
+    struct timeval tv;
+
+    if (fd == SIM_INVALID_SOCKET || timeout_ms < 0)
+    {
+        return 0;
+    }
+
+    FD_ZERO(&set);
+    FD_SET(fd, &set);
+    tv.tv_sec = timeout_ms / 1000;
+    tv.tv_usec = (timeout_ms % 1000) * 1000;
+
+#ifdef _WIN32
+    const int ready = select(0, &set, NULL, NULL, &tv);
+#else
+    const int ready = select((int)fd + 1, &set, NULL, NULL, &tv);
+#endif
+    if (ready <= 0)
+    {
+        return 0;
+    }
+
+#ifdef _WIN32
+    return FD_ISSET(fd, &set) ? 1 : 0;
+#else
+    return FD_ISSET((int)fd, &set) ? 1 : 0;
+#endif
+}
+
+/* Returns 1 for a line, 0 at EOF, -1 when no data arrived within timeout_ms. */
+static int reader_next_line(line_reader_t *reader, char *line, size_t cap,
+                            int timeout_ms)
 {
     for (;;)
     {
@@ -287,6 +337,11 @@ static int reader_next_line(line_reader_t *reader, char *line, size_t cap)
                 return 1;
             }
             return 0;
+        }
+
+        if (!sim_socket_readable(reader->socket_fd, timeout_ms))
+        {
+            return -1;
         }
 
         {
@@ -369,10 +424,36 @@ static int run_tcp_server(unsigned int port)
 
         memset(&reader, 0, sizeof(reader));
         reader.socket_fd = client;
+        uint64_t last_wall_ms = sim_wall_ms();
 
-        while (reader_next_line(&reader, line, sizeof(line)))
+        for (;;)
         {
+            const int r = reader_next_line(&reader, line, sizeof(line), 5);
+            if (r < 0)
+            {
+                /* No input from the HMI: advance the virtual machine in
+                   real time so motion/program progress is visible over TCP. */
+                const uint64_t now_wall_ms = sim_wall_ms();
+                if (now_wall_ms > last_wall_ms)
+                {
+                    uint64_t delta = now_wall_ms - last_wall_ms;
+                    while (delta > 0U)
+                    {
+                        const uint32_t step =
+                            (delta > 1000U) ? 1000U : (uint32_t)delta;
+                        sim_advance_ms(step);
+                        delta -= step;
+                    }
+                    last_wall_ms = now_wall_ms;
+                }
+                continue;
+            }
+            if (r == 0)
+            {
+                break;
+            }
             process_line(line, &client_out);
+            last_wall_ms = sim_wall_ms();
         }
 
         sim_close_socket(client);

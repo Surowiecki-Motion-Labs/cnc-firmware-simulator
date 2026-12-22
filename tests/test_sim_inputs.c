@@ -65,12 +65,42 @@ static void multi_pin_mask_reads_any_high(void)
     CHECK_EQ(HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_0 | GPIO_PIN_1), GPIO_PIN_RESET);
 }
 
+static void trace_reset_while_high_ignores_partial_pulse(void)
+{
+    sim_reset();
+    sim_hal.now_us = 0U;
+    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_8, GPIO_PIN_SET); /* X_STEP high */
+    sim_hal.now_us = 10U;
+    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_8, GPIO_PIN_RESET);
+    CHECK_EQ(sim_hal.gpioe_trace[8].pulse_width_samples, 1);
+    CHECK_EQ(sim_step_min_pulse_width_us(0), 10);
+
+    /* rising edge, then trace reset while the pin is still high */
+    sim_hal.now_us = 20U;
+    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_8, GPIO_PIN_SET);
+    sim_step_trace_reset(0);
+    sim_hal.now_us = 50020U;
+    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_8, GPIO_PIN_RESET);
+    CHECK_EQ(sim_hal.gpioe_trace[8].pulse_width_samples, 0);
+    CHECK_EQ(sim_step_min_pulse_width_us(0), UINT64_MAX);
+
+    /* the next complete pulse is measured normally */
+    sim_hal.now_us = 50100U;
+    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_8, GPIO_PIN_SET);
+    sim_hal.now_us = 50110U;
+    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_8, GPIO_PIN_RESET);
+    CHECK_EQ(sim_hal.gpioe_trace[8].pulse_width_samples, 1);
+    CHECK_EQ(sim_step_min_pulse_width_us(0), 10);
+    CHECK_EQ(sim_step_max_pulse_width_us(0), 10);
+}
+
 int main(void)
 {
     RUN_TEST(inputs_default_high_after_reset);
     RUN_TEST(injection_sets_only_selected_pin);
     RUN_TEST(output_writes_do_not_change_inputs);
     RUN_TEST(multi_pin_mask_reads_any_high);
+    RUN_TEST(trace_reset_while_high_ignores_partial_pulse);
 
     return test_summary("sim_inputs");
 }
